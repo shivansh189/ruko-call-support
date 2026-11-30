@@ -4,93 +4,223 @@ import { moneyAlreadySent } from '../engine/signals'
 import { assess, type Verdict } from '../engine/score'
 import type { Question } from '../engine/config'
 
-export type Stage = 'HOME'|'GREET'|'LISTEN'|'TRIAGE'|'ASK'|'VERDICT'|'FAMILY_OFFER'|'FAMILY_CONFIRM'|'MONEY_SENT'|'GOLDEN_HOUR'|'DONE'|'ERROR'
-export type Fault = 'blocked'|'offline'|'unsupportedLang'|'unavailable'|'microphone'|'other'
-export type Mode = 'call'|'loss'|'before'
+export type Stage =
+  | 'HOME'
+  | 'GREET'
+  | 'LISTEN'
+  | 'TRIAGE'
+  | 'ASK'
+  | 'VERDICT'
+  | 'FAMILY_OFFER'
+  | 'FAMILY_CONFIRM'
+  | 'MONEY_SENT'
+  | 'GOLDEN_HOUR'
+  | 'DONE'
+  | 'ERROR'
+export type Fault =
+  'blocked' | 'offline' | 'unsupportedLang' | 'unavailable' | 'microphone' | 'other'
+export type Mode = 'call' | 'loss' | 'before'
 export interface Session {
-  stage:Stage; mode:Mode; story:string; evidence:string; answered:Question[]; verdict:Verdict|null
-  details:string[]; retries:number; keyboard:boolean; pending:string|null; fault:Fault|null
-  resume:Stage; paused:boolean; slow:boolean; revision:number; callCard:boolean
-  sample:boolean; outcome:'finished'|'draft'|'noContact'; amount:number|null
+  stage: Stage
+  mode: Mode
+  story: string
+  evidence: string
+  answered: Question[]
+  verdict: Verdict | null
+  details: string[]
+  retries: number
+  keyboard: boolean
+  pending: string | null
+  fault: Fault | null
+  resume: Stage
+  paused: boolean
+  slow: boolean
+  revision: number
+  callCard: boolean
+  sample: boolean
+  outcome: 'finished' | 'draft' | 'noContact'
+  amount: number | null
 }
-export const fresh = ():Session => ({
-  stage:'HOME',mode:'call',story:'',evidence:'',answered:[],verdict:null,details:[],retries:0,
-  keyboard:false,pending:null,fault:null,resume:'LISTEN',paused:false,slow:false,revision:0,
-  callCard:false,sample:false,outcome:'finished',amount:null,
+export const fresh = (): Session => ({
+  stage: 'HOME',
+  mode: 'call',
+  story: '',
+  evidence: '',
+  answered: [],
+  verdict: null,
+  details: [],
+  retries: 0,
+  keyboard: false,
+  pending: null,
+  fault: null,
+  resume: 'LISTEN',
+  paused: false,
+  slow: false,
+  revision: 0,
+  callCard: false,
+  sample: false,
+  outcome: 'finished',
+  amount: null,
 })
-export type Event = {type:'START';mode:Mode;sample?:string} | {type:'NEXT'} | {type:'ANSWER';text:string;confidence?:number;guardian?:boolean}
-  | {type:'SILENCE'|'KEYBOARD'|'RESUME'|'HOME'|'CLOSE_CALL'|'REPEAT'|'STOP'|'SLOW'|'RESTART'|'CALL'}
-  | {type:'ERROR';fault:Fault} | {type:'SAMPLE';text:string}
-const questionEvidence:Record<Question,string> = { who:'police', askMoney:'send money', secret:'dont tell anyone' }
+export type Event =
+  | { type: 'START'; mode: Mode }
+  | { type: 'NEXT' }
+  | { type: 'ANSWER'; text: string; confidence?: number; guardian?: boolean }
+  | {
+      type:
+        | 'SILENCE'
+        | 'KEYBOARD'
+        | 'RESUME'
+        | 'HOME'
+        | 'CLOSE_CALL'
+        | 'REPEAT'
+        | 'STOP'
+        | 'SLOW'
+        | 'RESTART'
+        | 'CALL'
+    }
+  | { type: 'ERROR'; fault: Fault }
+  | { type: 'SAMPLE'; text: string }
+const questionEvidence: Record<Question, string> = {
+  who: 'police',
+  askMoney: 'send money',
+  secret: 'dont tell anyone',
+}
 
-function answer(s:Session, text:string, guardian:boolean):Session {
+function answer(s: Session, text: string, guardian: boolean): Session {
   const n = normalise(text)
   if (s.stage !== 'GOLDEN_HOUR' && s.stage !== 'MONEY_SENT' && moneyAlreadySent(text))
-    return { ...fresh(), stage:'MONEY_SENT', mode:'loss', sample:s.sample, slow:s.slow }
-  if (s.stage === 'LISTEN' && hasPhrase(n,'before payment') && s.mode !== 'before')
-    return { ...s, mode:'before', stage:'GREET' }
+    return { ...fresh(), stage: 'MONEY_SENT', mode: 'loss', sample: s.sample, slow: s.slow }
+  if (s.stage === 'LISTEN' && hasPhrase(n, 'before payment') && s.mode !== 'before')
+    return { ...s, mode: 'before', stage: 'GREET' }
   switch (s.stage) {
-    case 'LISTEN': return { ...s, stage:'TRIAGE', story:text, evidence:text, amount:s.mode === 'before' ? parseAmount(text) : null }
+    case 'LISTEN':
+      return {
+        ...s,
+        stage: 'TRIAGE',
+        story: text,
+        evidence: text,
+        amount: s.mode === 'before' ? parseAmount(text) : null,
+      }
     case 'ASK': {
       const q = s.verdict?.unanswered[0]
-      if (!q) return { ...s, stage:'VERDICT' }
-      const words = n === 'haan' ? questionEvidence[q] : n === 'nahi' || n === 'pata nahi' ? '' : text
-      return { ...s, stage:'TRIAGE', answered:[...s.answered,q], evidence:[s.evidence,words].filter(Boolean).join('. ') }
+      if (!q) return { ...s, stage: 'VERDICT' }
+      const words =
+        n === 'haan' ? questionEvidence[q] : n === 'nahi' || n === 'pata nahi' ? '' : text
+      return {
+        ...s,
+        stage: 'TRIAGE',
+        answered: [...s.answered, q],
+        evidence: [s.evidence, words].filter(Boolean).join('. '),
+      }
     }
     case 'FAMILY_OFFER':
-      if (n === 'haan' || n === 'haan send it') return guardian ? { ...s, stage:'FAMILY_CONFIRM' } : { ...s, stage:'DONE', outcome:'noContact' }
-      return n === 'nahi' || n === 'pata nahi' ? { ...s, stage:'DONE' } : retry(s)
+      if (n === 'haan' || n === 'haan send it')
+        return guardian
+          ? { ...s, stage: 'FAMILY_CONFIRM' }
+          : { ...s, stage: 'DONE', outcome: 'noContact' }
+      return n === 'nahi' || n === 'pata nahi' ? { ...s, stage: 'DONE' } : retry(s)
     case 'FAMILY_CONFIRM':
-      if (n === 'haan send it' || n === 'haan send') return { ...s, stage:'DONE', outcome:guardian ? 'draft' : 'noContact' }
-      return n === 'nahi' ? { ...s,stage:'DONE' } : retry(s)
+      if (n === 'haan send it' || n === 'haan send')
+        return { ...s, stage: 'DONE', outcome: guardian ? 'draft' : 'noContact' }
+      return n === 'nahi' ? { ...s, stage: 'DONE' } : retry(s)
     case 'GOLDEN_HOUR': {
       const details = [...s.details, n === 'pata nahi' ? '' : text]
-      return { ...s, details, stage:details.length === 5 ? 'DONE' : 'GOLDEN_HOUR' }
+      return { ...s, details, stage: details.length === 5 ? 'DONE' : 'GOLDEN_HOUR' }
     }
-    default: return s
+    default:
+      return s
   }
 }
-function retry(s:Session):Session {
+function retry(s: Session): Session {
   const retries = s.retries + 1
-  return { ...s, retries, keyboard:s.keyboard || retries >= 2, revision:s.revision + 1 }
+  return { ...s, retries, keyboard: s.keyboard || retries >= 2, revision: s.revision + 1 }
 }
-export function step(s:Session, e:Event):Session {
+export function step(s: Session, e: Event): Session {
   switch (e.type) {
-    case 'HOME': return fresh()
-    case 'START': return { ...fresh(), mode:e.mode, stage:e.mode === 'loss' ? 'MONEY_SENT' : 'GREET' }
+    case 'HOME':
+      return fresh()
+    case 'START':
+      return { ...fresh(), mode: e.mode, stage: e.mode === 'loss' ? 'MONEY_SENT' : 'GREET' }
     case 'SAMPLE':
-      return answer({ ...fresh(), stage:'LISTEN',sample:true }, e.text, false)
+      return answer({ ...fresh(), stage: 'LISTEN', sample: true }, e.text, false)
     case 'NEXT':
-      if (s.stage === 'GREET') return { ...s,stage:'LISTEN' }
-      if (s.stage === 'MONEY_SENT') return { ...s,stage:'GOLDEN_HOUR' }
-      if (s.stage === 'VERDICT') return { ...s,stage:'FAMILY_OFFER' }
+      if (s.stage === 'GREET') return { ...s, stage: 'LISTEN' }
+      if (s.stage === 'MONEY_SENT') return { ...s, stage: 'GOLDEN_HOUR' }
+      if (s.stage === 'VERDICT') return { ...s, stage: 'FAMILY_OFFER' }
       if (s.stage === 'TRIAGE') {
-        const verdict = assess(s.evidence,s.answered,s.amount)
-        return { ...s,verdict,stage:verdict.level === 'HIGH' || !verdict.unanswered.length ? 'VERDICT' : 'ASK' }
+        const verdict = assess(s.evidence, s.answered, s.amount)
+        return {
+          ...s,
+          verdict,
+          stage: verdict.level === 'HIGH' || !verdict.unanswered.length ? 'VERDICT' : 'ASK',
+        }
       }
       return s
-    case 'SILENCE': return retry(s)
-    case 'KEYBOARD': return { ...s, stage:s.stage === 'ERROR' ? s.resume : s.stage, keyboard:true, paused:false, fault:null }
-    case 'ERROR': return { ...s, resume:s.stage === 'ERROR' ? s.resume : s.stage, stage:'ERROR', fault:e.fault }
-    case 'RESUME': return { ...s, stage:s.stage === 'ERROR' ? s.resume : s.stage, paused:false, keyboard:false, retries:0, fault:null, revision:s.revision+1 }
-    case 'CALL': return { ...s,callCard:true }
-    case 'CLOSE_CALL': return { ...s,callCard:false,revision:s.revision+1 }
-    case 'STOP': return { ...s,paused:true }
-    case 'REPEAT': return { ...s,paused:false,revision:s.revision+1 }
-    case 'SLOW': return { ...s,slow:true,paused:false,revision:s.revision+1 }
-    case 'RESTART': return { ...fresh(),stage:'GREET',slow:s.slow }
+    case 'SILENCE':
+      return retry(s)
+    case 'KEYBOARD':
+      return {
+        ...s,
+        stage: s.stage === 'ERROR' ? s.resume : s.stage,
+        keyboard: true,
+        paused: false,
+        fault: null,
+      }
+    case 'ERROR':
+      return {
+        ...s,
+        resume: s.stage === 'ERROR' ? s.resume : s.stage,
+        stage: 'ERROR',
+        fault: e.fault,
+      }
+    case 'RESUME':
+      return {
+        ...s,
+        stage: s.stage === 'ERROR' ? s.resume : s.stage,
+        paused: false,
+        keyboard: false,
+        retries: 0,
+        fault: null,
+        revision: s.revision + 1,
+      }
+    case 'CALL':
+      return { ...s, callCard: true }
+    case 'CLOSE_CALL':
+      return { ...s, callCard: false, revision: s.revision + 1 }
+    case 'STOP':
+      return { ...s, paused: true }
+    case 'REPEAT':
+      return { ...s, paused: false, revision: s.revision + 1 }
+    case 'SLOW':
+      return { ...s, slow: true, paused: false, revision: s.revision + 1 }
+    case 'RESTART':
+      return { ...fresh(), stage: 'GREET', slow: s.slow }
     case 'ANSWER': {
       const n = normalise(e.text)
       if (!n || (e.confidence !== undefined && e.confidence < 0.6)) return retry(s)
-      const commands:Record<string,'REPEAT'|'STOP'|'SLOW'|'RESTART'|'CALL'> = { repeat:'REPEAT',stop:'STOP',slower:'SLOW',restart:'RESTART','1930':'CALL' }
-      if (Object.hasOwn(commands,n)) return step(s,{type:commands[n]})
-      if (s.pending !== null) {
-        if (n === 'nahi') return { ...s,pending:null,retries:0,revision:s.revision+1 }
-        if (n !== 'haan') return retry(s)
-        return answer({ ...s,pending:null,retries:0 },s.pending,!!e.guardian)
+      const commands: Record<string, 'REPEAT' | 'STOP' | 'SLOW' | 'RESTART' | 'CALL'> = {
+        repeat: 'REPEAT',
+        stop: 'STOP',
+        slower: 'SLOW',
+        restart: 'RESTART',
+        '1930': 'CALL',
       }
-      if (e.confidence !== undefined && e.confidence <= 0.85) return { ...s,pending:e.text,retries:0 }
-      return answer({ ...s,retries:0 },e.text,!!e.guardian)
+      if (Object.hasOwn(commands, n)) return step(s, { type: commands[n] })
+      if (
+        s.pending !== null &&
+        moneyAlreadySent(e.text) &&
+        !['MONEY_SENT', 'GOLDEN_HOUR'].includes(s.stage)
+      )
+        return answer({ ...s, pending: null }, e.text, !!e.guardian)
+      if (s.pending !== null) {
+        if (n === 'nahi') return { ...s, pending: null, retries: 0, revision: s.revision + 1 }
+        if (n !== 'haan') return retry(s)
+        return answer({ ...s, pending: null, retries: 0 }, s.pending, !!e.guardian)
+      }
+      if (e.confidence !== undefined && e.confidence <= 0.85)
+        return { ...s, pending: e.text, retries: 0 }
+      return answer({ ...s, retries: 0 }, e.text, !!e.guardian)
     }
   }
 }

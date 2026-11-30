@@ -1,10 +1,17 @@
 /** Normalise spelling without discarding words that the dictionary does not recognise. */
 function clean(input: string): string {
-  return input.normalize('NFKD').replace(/\u093c/gu, '').toLowerCase()
-    .replace(/[०-९]/gu, digit => String(digit.charCodeAt(0) - 0x966))
-    .replace(/[/]/gu, ' by ').replace(/[’']/gu, '').replace(/(?<=\d),(?=\d)/gu, '')
-    .replace(/\.(?!\d)|(?<!\d)\./gu, ' ').replace(/[^\p{L}\p{M}\d.\s]/gu, ' ')
-    .replace(/\s+/gu, ' ').trim()
+  return input
+    .normalize('NFKD')
+    .replace(/\u093c/gu, '')
+    .toLowerCase()
+    .replace(/[०-९]/gu, (digit) => String(digit.charCodeAt(0) - 0x966))
+    .replace(/[/]/gu, ' by ')
+    .replace(/[’']/gu, '')
+    .replace(/(?<=\d),(?=\d)/gu, '')
+    .replace(/\.(?!\d)|(?<!\d)\./gu, ' ')
+    .replace(/[^\p{L}\p{M}\d.\s]/gu, ' ')
+    .replace(/\s+/gu, ' ')
+    .trim()
 }
 
 // Each row maps equivalent spellings to the token (or phrase) before the bar.
@@ -115,14 +122,16 @@ repeat|फिर से बोलिए|फिर से बोलिये|phir
 stop|रुकिए|रुकिये|rukiye|stop talking
 slower|धीरे बोलिए|धीरे बोलिये|dheere boliye|speak slower
 restart|शुरू से|शुरु से|shuru se|start over
-`.trim().split('\n')
+`
+  .trim()
+  .split('\n')
 
 const dictionary = new Map<string, string>()
 for (const row of rows) {
   const [target, ...variants] = row.split('|')
   for (const variant of [target, ...variants]) dictionary.set(clean(variant), target)
 }
-const longest = Math.max(...Array.from(dictionary.keys(), key => key.split(' ').length))
+const longest = Math.max(...Array.from(dictionary.keys(), (key) => key.split(' ').length))
 
 export function normalise(input: string): string {
   const words = clean(input).split(' ')

@@ -1,0 +1,267 @@
+import assert from 'node:assert/strict'
+import { createServer } from 'node:http'
+import { readFile, mkdir } from 'node:fs/promises'
+import { extname, join, resolve, sep } from 'node:path'
+import { chromium } from 'playwright'
+import { hi } from '../src/i18n/hi.ts'
+import { en } from '../src/i18n/en.ts'
+
+// Serve the actual production files, including the generated offline worker.
+const root = resolve('dist'),
+  types = {
+    '.js': 'text/javascript',
+    '.css': 'text/css',
+    '.html': 'text/html',
+    '.png': 'image/png',
+    '.webmanifest': 'application/manifest+json',
+  }
+const server = createServer(async (req, res) => {
+  const pathname = new URL(req.url, 'http://localhost').pathname
+  const file = resolve(root, '.' + (['/', '/family'].includes(pathname) ? '/index.html' : pathname))
+  if (!file.startsWith(root + sep)) {
+    res.writeHead(403).end()
+    return
+  }
+  try {
+    const data = await readFile(file)
+    res
+      .writeHead(200, { 'Content-Type': types[extname(file)] ?? 'application/octet-stream' })
+      .end(data)
+  } catch {
+    res.writeHead(404).end()
+  }
+})
+await new Promise((done) => server.listen(0, '127.0.0.1', done))
+let browser
+try {
+  browser = await chromium.launch({
+    headless: true,
+    executablePath: process.env.RUKO_CHROME || undefined,
+  })
+  const ctx = await browser.newContext({
+    viewport: { width: 390, height: 844 },
+    isMobile: true,
+    hasTouch: true,
+    deviceScaleFactor: 1,
+  })
+  await ctx.addInitScript(() => {
+    window.__spoken = []
+    window.__opened = []
+    window.__busy = false
+    window.__overlap = false
+    class S {
+      constructor(text) {
+        this.text = text
+      }
+    }
+    Object.defineProperty(window, 'SpeechSynthesisUtterance', { value: S, configurable: true })
+    Object.defineProperty(window, 'speechSynthesis', {
+      value: {
+        getVoices: () => [],
+        speak: (u) => {
+          window.__busy = true
+          window.__spoken.push(u.text)
+          window.__utterance = u
+          setTimeout(() => {
+            if (window.__utterance === u) {
+              window.__busy = false
+              u.onend?.()
+            }
+          }, 12)
+        },
+        cancel: () => {
+          window.__busy = false
+          window.__utterance = null
+        },
+      },
+      configurable: true,
+    })
+    class R {
+      start() {
+        window.__rec = this
+        if (window.__busy) window.__overlap = true
+      }
+      abort() {
+        if (window.__rec === this) window.__rec = null
+      }
+    }
+    Object.defineProperty(window, 'SpeechRecognition', { value: R, configurable: true })
+    window.open = (url) => {
+      window.__opened.push(url)
+      return null
+    }
+  })
+  const page = await ctx.newPage(),
+    errors = []
+  page.on('pageerror', (e) => errors.push(String(e)))
+  page.setDefaultTimeout(7000)
+  const url = process.env.RUKO_TEST_URL || 'http://127.0.0.1:' + server.address().port
+  await page.goto(url, { waitUntil: 'networkidle' })
+  const button = (name) => page.getByRole('button', { name, exact: true })
+  const present = async (locator) => {
+    await locator.first().waitFor({ state: 'visible' })
+  }
+  const home = async () => {
+    await button(hi.home).first().click()
+    await present(button(hi.speak))
+  }
+  const sample = async (i) => {
+    await page.locator('.sample-toggle').click()
+    await button(hi.sampleNames[i]).click()
+  }
+  const questions = async (n) => {
+    for (let i = 0; i < n; i++) {
+      await present(page.locator('.step-count'))
+      await button(hi.unknown).click()
+    }
+  }
+  const recReady = () => page.waitForFunction(() => !!window.__rec)
+  const recError = async (error) => {
+    await recReady()
+    await page.evaluate((e) => window.__rec.onerror({ error: e }), error)
+  }
+  const source = async (text, confidence = 0.99) => {
+    await recReady()
+    await page.evaluate(
+      ([t, c]) =>
+        window.__rec.onresult({
+          results: [{ isFinal: true, 0: { transcript: t, confidence: c } }],
+        }),
+      [text, confidence],
+    )
+  }
+  const checkVerdict = async (level, q) => {
+    await present(page.getByText(hi.offer, { exact: true }))
+    assert.equal(await page.locator('.risk').innerText(), hi.levels[level])
+    await button(hi.why).click()
+    await present(page.getByText(hi.asked + ' · ' + q + '/3', { exact: true }))
+    const log = await page.locator('dialog').innerText()
+    await button(hi.hide).click()
+    return log
+  }
+  const shot = async (name) => {
+    if (process.env.RUKO_SHOTS) {
+      await mkdir(process.env.RUKO_SHOTS, { recursive: true })
+      await page.screenshot({ path: join(process.env.RUKO_SHOTS, name + '.png'), fullPage: true })
+    }
+  }
+  await shot('home-mobile')
+  await page.setViewportSize({ width: 1440, height: 1000 })
+  await shot('home-desktop')
+  await page.setViewportSize({ width: 390, height: 844 })
+  for (const [i, level, q] of [
+    [0, 'HIGH', 0],
+    [1, 'HIGH', 0],
+    [2, 'HIGH', 0],
+    [3, 'MEDIUM', 3],
+    [4, 'LOW', 3],
+  ]) {
+    await sample(i)
+    await questions(q)
+    const log = await checkVerdict(level, q)
+    if (i === 1) assert.ok(log.includes(hi.override))
+    if (i === 4) assert.ok(!(await page.locator('.verdict-summary').innerText()).includes('सुरक्षित'))
+    if (i === 0) await shot('verdict-mobile')
+    console.log('PASS acceptance ' + (i + 1) + ' · ' + level + ' · ' + q + ' follow-ups')
+    await home()
+  }
+  await sample(5)
+  for (let i = 0; i < 5; i++) await button(hi.sampleAnswers[i]).first().click()
+  await present(page.getByRole('heading', { name: hi.report }))
+  assert.equal(await page.locator('.report dd').count(), 5)
+  assert.equal(await page.locator('.report dd').first().innerText(), '₹50,000')
+  assert.equal(
+    await page.getByRole('link', { name: hi.portal }).getAttribute('href'),
+    'https://cybercrime.gov.in/',
+  )
+  await shot('helpline-mobile')
+  console.log('PASS acceptance 6 · complete report card')
+  await home()
+  await button(hi.speak).click()
+  await recError('no-speech')
+  await recError('no-speech')
+  await present(page.getByRole('textbox'))
+  await home()
+  await button(hi.speak).click()
+  await recError('not-allowed')
+  await button(hi.manual).click()
+  await recError('not-allowed')
+  await present(page.getByText(hi.faults.blocked, { exact: true }))
+  console.log('PASS acceptance 7 · silence, keyboard and permission recovery')
+  await home()
+  const roman = [
+    'Mujhe CBI se call aaya, giraftari ka warrant hai, video call par rehne ko kaha, paise bhejo',
+    'Bank se phone aaya, OTP maang rahe hain',
+    'Bete ka naya number, accident hua, paise bhejo, papa ko mat batana',
+    'Koi bol raha tha bijli ka bill baki hai',
+    'Bank ne mere khud ke transaction ka OTP bheja',
+    'Paise chale gaye',
+  ]
+  for (const [i, text] of roman.entries()) {
+    await button(hi.speak).click()
+    await recReady()
+    await button(hi.useText).click()
+    await page.getByRole('textbox').fill(text)
+    await button(hi.submit).click()
+    if (i === 5) await present(page.getByText(hi.prompts[0], { exact: true }))
+    else {
+      const q = i < 3 ? 0 : 3
+      await questions(q)
+      await checkVerdict(i < 3 ? 'HIGH' : i === 3 ? 'MEDIUM' : 'LOW', q)
+    }
+    await home()
+  }
+  console.log('PASS acceptance 8 · all six Roman inputs through keyboard')
+  await page.evaluate(() => navigator.serviceWorker.ready)
+  await page.waitForFunction(() => !!navigator.serviceWorker.controller)
+  await ctx.setOffline(true)
+  await page.reload({ waitUntil: 'domcontentloaded' })
+  await present(page.getByText(hi.offline, { exact: true }))
+  await sample(0)
+  await checkVerdict('HIGH', 0)
+  await ctx.setOffline(false)
+  await home()
+  console.log('PASS acceptance 9 · offline reload, banner and high verdict')
+  await page.locator('.sample-toggle').click()
+  assert.equal(await page.locator('#samples button').count(), 6)
+  console.log('PASS acceptance 10 · six labelled sample paths')
+  await button(hi.family).click()
+  await page.getByLabel(hi.name).fill('Test contact')
+  await page.getByLabel(hi.number).fill('+919000000001')
+  await page.getByLabel(hi.relationship).fill('Family')
+  await button(hi.save).click()
+  await present(page.getByText(hi.saved, { exact: true }))
+  await home()
+  await button(hi.speak).click()
+  await source('OTP 123456', 0.7)
+  await present(page.getByText(hi.confirmDetail.replace('{detail}', 'OTP 123456'), { exact: true }))
+  await button(hi.yes).click()
+  await present(page.getByText(hi.offer, { exact: true }))
+  await button(hi.yes).click()
+  assert.equal(await page.evaluate(() => localStorage.getItem('ruko.alerts.v1')), null)
+  await button(hi.send).click()
+  await present(page.getByRole('link', { name: hi.openDraft }))
+  const opened = await page.evaluate(() => window.__opened)
+  assert.equal(opened.length, 1)
+  assert.ok(opened[0].startsWith('https://wa.me/919000000001?text='))
+  const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('ruko.alerts.v1')))
+  assert.equal(saved.length, 1)
+  assert.ok(!saved[0].text.includes('123456'))
+  await home()
+  await button(hi.changeLang).click()
+  await present(button(en.speak))
+  await button(en.speak).click()
+  await source('before I send money')
+  await source('Trading group fifty thousand')
+  await present(page.getByText(en.offer, { exact: true }))
+  assert.equal(await page.locator('.risk').innerText(), en.levels.HIGH)
+  assert.equal(await page.evaluate(() => window.__overlap), false)
+  assert.deepEqual(errors, [])
+  console.log(
+    'PASS family consent, redacted summary, exact WhatsApp destination, confidence check, English voice prompts and prepayment',
+  )
+  await ctx.close()
+} finally {
+  await browser?.close()
+  await new Promise((done) => server.close(done))
+}
