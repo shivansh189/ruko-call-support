@@ -44,7 +44,10 @@ export function useVoice(
     setStatus('idle')
     setInterim('')
     setSilent(false)
-    if (suspended || s.paused || s.stage === 'HOME') return
+    if (suspended || s.paused || s.stage === 'HOME') {
+      setAnnouncement('')
+      return
+    }
     const send = (e: Event) => {
       if (alive) handler.current(e)
     }

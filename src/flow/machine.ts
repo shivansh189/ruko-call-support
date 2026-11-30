@@ -1,8 +1,8 @@
 import { normalise, hasPhrase } from '../engine/normalise'
-import { parseAmount } from '../engine/amounts'
-import { moneyAlreadySent } from '../engine/signals'
-import { assess, type Verdict } from '../engine/score'
-import type { Question } from '../engine/config'
+import { paymentAmount } from '../engine/amounts'
+import { extract, moneyAlreadySent, type Match } from '../engine/signals'
+import { scoreMatches, type Verdict } from '../engine/score'
+import { weights, type Question, type Signal } from '../engine/config'
 
 export type Stage =
   | 'HOME'
@@ -25,6 +25,7 @@ export interface Session {
   mode: Mode
   story: string
   evidence: string
+  confirmed: Match[]
   answered: Question[]
   verdict: Verdict | null
   details: string[]
@@ -46,6 +47,7 @@ export const fresh = (): Session => ({
   mode: 'call',
   story: '',
   evidence: '',
+  confirmed: [],
   answered: [],
   verdict: null,
   details: [],
@@ -81,10 +83,10 @@ export type Event =
     }
   | { type: 'ERROR'; fault: Fault }
   | { type: 'SAMPLE'; text: string }
-const questionEvidence: Record<Question, string> = {
-  who: 'police',
-  askMoney: 'send money',
-  secret: 'dont tell anyone',
+const questionSignal: Record<Question, Signal> = {
+  who: 'AUTHORITY',
+  askMoney: 'MONEY_REQUEST',
+  secret: 'ISOLATION',
 }
 
 function answer(s: Session, text: string, guardian: boolean): Session {
@@ -100,17 +102,22 @@ function answer(s: Session, text: string, guardian: boolean): Session {
         stage: 'TRIAGE',
         story: text,
         evidence: text,
-        amount: s.mode === 'before' ? parseAmount(text) : null,
+        amount: s.mode === 'before' ? paymentAmount(text) : null,
       }
     case 'ASK': {
       const q = s.verdict?.unanswered[0]
       if (!q) return { ...s, stage: 'VERDICT' }
-      const words =
-        n === 'haan' ? questionEvidence[q] : n === 'nahi' || n === 'pata nahi' ? '' : text
+      const id = questionSignal[q]
+      const confirmed =
+        n === 'haan'
+          ? [...s.confirmed, { id, cue: text, weight: weights[id], question: q }]
+          : s.confirmed
+      const words = ['haan', 'nahi', 'pata nahi'].includes(n) ? '' : text
       return {
         ...s,
         stage: 'TRIAGE',
         answered: [...s.answered, q],
+        confirmed,
         evidence: [s.evidence, words].filter(Boolean).join('. '),
       }
     }
@@ -149,7 +156,11 @@ export function step(s: Session, e: Event): Session {
       if (s.stage === 'MONEY_SENT') return { ...s, stage: 'GOLDEN_HOUR' }
       if (s.stage === 'VERDICT') return { ...s, stage: 'FAMILY_OFFER' }
       if (s.stage === 'TRIAGE') {
-        const verdict = assess(s.evidence, s.answered, s.amount)
+        const matches = extract(s.evidence)
+        for (const affirmation of s.confirmed) {
+          if (!matches.some((m) => m.id === affirmation.id)) matches.push(affirmation)
+        }
+        const verdict = scoreMatches(matches, s.answered, s.amount)
         return {
           ...s,
           verdict,

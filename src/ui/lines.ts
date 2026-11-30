@@ -1,11 +1,11 @@
 import type { Copy } from '../i18n/hi'
 import type { Session } from '../flow/machine'
-import { parseAmount } from '../engine/amounts'
+import { reportAmount } from '../engine/amounts'
 export function detailValues(s: Session, t: Copy, lang: string): string[] {
   return t.fields.map((_, i) => {
     const value = s.details[i]
     if (!value) return t.unknown
-    const amount = i === 0 ? parseAmount(value) : null
+    const amount = i === 0 ? reportAmount(value) : null
     return amount === null ? value : '₹' + amount.toLocaleString(lang)
   })
 }
@@ -43,7 +43,7 @@ export function lineFor(s: Session, t: Copy, lang: string): string {
         return [
           t.readout,
           ...detailValues(s, t, lang).map((value, i) => t.fields[i] + ' ' + value),
-        ].join('। ')
+        ].join(lang.startsWith('hi') ? '। ' : '. ')
       return s.outcome === 'draft' ? t.draft : s.outcome === 'noContact' ? t.noContact : t.done
     default:
       return ''
@@ -54,7 +54,7 @@ export function familyMessage(s: Session, t: Copy, time: Date, lang: string): st
   // A short paraphrase avoids copying free-form identifiers, cards or codes to storage.
   const significant = v.matches.filter((m) => m.weight > 0).sort((a, b) => b.weight - a.weight)[0]
   return [
-    t.familySummary,
+    s.sample ? t.sample + ' · ' + t.familySummary : t.familySummary,
     t.levels[v.level] + ' · ' + t.patterns[v.type],
     t.reported + ' — ' + (significant ? t.reasons[significant.id] : t.noCues),
     t.when + ' — ' + time.toLocaleString(lang),

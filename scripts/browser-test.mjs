@@ -117,16 +117,25 @@ try {
   }
   const recReady = () => page.waitForFunction(() => !!window.__rec)
   const recError = async (error) => {
-    await recReady()
-    await page.evaluate((e) => window.__rec.onerror({ error: e }), error)
+    await page.waitForFunction((e) => {
+      const rec = window.__rec
+      if (!rec?.onerror) return false
+      window.__rec = null
+      rec.onerror({ error: e })
+      return true
+    }, error)
   }
   const source = async (text, confidence = 0.99) => {
-    await recReady()
-    await page.evaluate(
-      ([t, c]) =>
-        window.__rec.onresult({
+    await page.waitForFunction(
+      ([t, c]) => {
+        const rec = window.__rec
+        if (!rec?.onresult) return false
+        window.__rec = null
+        rec.onresult({
           results: [{ isFinal: true, 0: { transcript: t, confidence: c } }],
-        }),
+        })
+        return true
+      },
       [text, confidence],
     )
   }

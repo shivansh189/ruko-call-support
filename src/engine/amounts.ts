@@ -25,6 +25,56 @@ const values: Record<string, number> = {
 }
 const units: Record<string, number> = { hazaar: 1000, k: 1000, lakh: 100000, crore: 10000000 }
 
+const currencyWords = new Set([
+  'rupees',
+  'rupee',
+  'rs',
+  'inr',
+  'rupaye',
+  'rupay',
+  'रुपये',
+  'रुपए',
+  'रुपया',
+])
+const isNumberWord = (word: string) =>
+  /^\d+(\.\d+)?k?$/.test(word) ||
+  Object.hasOwn(values, word) ||
+  Object.hasOwn(units, word) ||
+  word === 'sau'
+
+/** Keep estimates, ranges and unfamiliar number words verbatim on the helpline card. */
+export function reportAmount(input: string): number | null {
+  const words = normalise(input).split(' ')
+  return words.every(
+    (word) => isNumberWord(word) || currencyWords.has(word) || ['and', 'और'].includes(word),
+  )
+    ? parseAmount(input)
+    : null
+}
+
+/** Prefer a currency-marked or scaled amount over an unrelated number in the story. */
+export function paymentAmount(input: string): number | null {
+  const words = normalise(input.replace(/₹/gu, ' rs ')).split(' ')
+  for (let i = 0; i < words.length; i++) {
+    if (!isNumberWord(words[i])) continue
+    let end = i + 1
+    while (end < words.length && isNumberWord(words[end])) end++
+    const phrase = words.slice(i, end)
+    const suffixCurrency = currencyWords.has(words[end]) && !isNumberWord(words[end + 1] ?? '')
+    if (
+      currencyWords.has(words[i - 1]) ||
+      suffixCurrency ||
+      phrase.some((w) => Object.hasOwn(units, w) || /^\d+(\.\d+)?k$/.test(w))
+    )
+      return parseAmount(phrase.join(' '))
+    i = end - 1
+  }
+  const stated = normalise(input).match(
+    /(?:^| )(?:pay|send|bhejna|भेजना|भेजने|भेजूँगा) (\d{1,9})(?: |$)/u,
+  )
+  return stated ? Number(stated[1]) : reportAmount(input)
+}
+
 /** Returns the first amount, stopping before adjacent narrative such as a time or UTR. */
 export function parseAmount(input: string): number | null {
   const words = normalise(input)

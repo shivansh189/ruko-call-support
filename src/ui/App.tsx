@@ -3,7 +3,6 @@ import {
   ArrowLeft,
   ArrowRight,
   AudioLines,
-  Check,
   ChevronDown,
   CircleHelp,
   Globe2,
@@ -52,8 +51,7 @@ export default function App() {
   const [typed, setTyped] = useState(''),
     [draft, setDraft] = useState(''),
     [saveFailed, setSaveFailed] = useState(false)
-  const [preview, setPreview] = useState(''),
-    draftTime = useRef(new Date())
+  const draftTime = useRef(new Date())
   const focusRef = useRef<HTMLHeadingElement>(null)
   const line = lineFor(s, t, lang)
   const inputStage = ['LISTEN', 'ASK', 'GOLDEN_HOUR', 'FAMILY_OFFER', 'FAMILY_CONFIRM'].includes(
@@ -67,7 +65,6 @@ export default function App() {
     const next = step(old, e.type === 'ANSWER' ? { ...e, guardian: !!contact } : e)
     if (old.stage !== 'FAMILY_CONFIRM' && next.stage === 'FAMILY_CONFIRM') {
       draftTime.current = new Date()
-      setPreview(familyMessage(next, t, draftTime.current, lang))
     }
     if (old.outcome !== 'draft' && next.outcome === 'draft' && contact) {
       const msg = familyMessage(next, t, draftTime.current, lang),
@@ -86,7 +83,6 @@ export default function App() {
     }
     if (e.type === 'HOME' || e.type === 'RESTART' || e.type === 'START' || e.type === 'SAMPLE') {
       setDraft('')
-      setPreview('')
       setSaveFailed(false)
       setWhy(false)
       setOptions(false)
@@ -289,7 +285,7 @@ export default function App() {
                         <details>
                           <summary>{t.familyDraftLabel}</summary>
                           <p className="draft-preview">
-                            {preview && familyMessage(s, t, draftTime.current, lang)}
+                            {familyMessage(s, t, draftTime.current, lang)}
                           </p>
                         </details>
                         <p className="explain">{t.familyHint}</p>
@@ -318,7 +314,9 @@ export default function App() {
                         )}
                         {s.stage === 'GOLDEN_HOUR' && !s.pending && (
                           <div className="choices">
-                            {s.sample && answerButton(t.sampleAnswers[s.details.length], 'primary')}
+                            {s.sample &&
+                              t.sampleAnswers[s.details.length] !== t.unknown &&
+                              answerButton(t.sampleAnswers[s.details.length], 'primary')}
                             {answerButton(t.unknown)}
                           </div>
                         )}

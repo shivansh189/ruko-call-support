@@ -53,7 +53,7 @@ export function Why({ s, t, close }: { s: Session; t: Copy; close: () => void })
           <li key={m.id}>
             <strong>{t.reasons[m.id]}</strong>
             <span>
-              {t.cue} “{m.cue}” · {m.weight > 0 ? '+' : ''}
+              {m.question ? t[m.question] : t.cue} “{m.cue}” · {m.weight > 0 ? '+' : ''}
               {m.weight}
             </span>
           </li>

@@ -1,5 +1,5 @@
 import { hasPhrase, normalise } from './normalise'
-import { weights, type Signal } from './config'
+import { weights, type Question, type Signal } from './config'
 
 const cues: Record<Signal, string[]> = {
   AUTHORITY: ['cbi', 'police', 'ed', 'customs', 'trai', 'court', 'cyber crime', 'narcotics'],
@@ -70,6 +70,7 @@ export interface Match {
   id: Signal
   cue: string
   weight: number
+  question?: Question
 }
 
 // Receipt of a self-initiated OTP is a narrow exception. An explicit sharing request wins.
@@ -105,5 +106,17 @@ export function moneyAlreadySent(input: string): boolean {
     .replace(/\b(?:if|agar|suppose|before)\s+(?:i\s+)?money sent\b/g, '')
     .replace(/अगर\s+money sent/gu, '')
     .replace(/\bmoney sent\s+(?:nahi|nhi)\b/g, '')
-  return hasPhrase(withoutHypotheticals, 'money sent')
+  if (hasPhrase(withoutHypotheticals, 'money sent')) return true
+  // Completed payments can include an amount between the verb and the word for money.
+  return withoutHypotheticals.split(/(?: लेकिन | but )/u).some((clause) => {
+    if (/(?:\b(?:if|before|agar|not|never|nahi)\b|अगर|पहले)/u.test(clause)) return false
+    return (
+      /\bi (?:have |already )*(?:paid|transferred|sent) (?:rs |inr |rupees )?\d|\bi (?:have |already )*transferred (?:the |my )?money\b/u.test(
+        clause,
+      ) ||
+      /(?:रुपये|रुपए|रकम|पैसे|rupees|rupaye|paise) (?:transfer )?(?:कर दिए|कर दिये|भेज दिए|भेज दी|bhej diye|kar diye)/u.test(
+        clause,
+      )
+    )
+  })
 }
