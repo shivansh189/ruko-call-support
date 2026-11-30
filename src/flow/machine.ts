@@ -89,6 +89,12 @@ const questionSignal: Record<Question, Signal> = {
   secret: 'ISOLATION',
 }
 
+export function hasAnswerButtons(s: Session): boolean {
+  return (
+    s.pending !== null || ['ASK', 'FAMILY_OFFER', 'FAMILY_CONFIRM', 'GOLDEN_HOUR'].includes(s.stage)
+  )
+}
+
 function answer(s: Session, text: string, guardian: boolean): Session {
   const n = normalise(text)
   if (s.stage !== 'GOLDEN_HOUR' && s.stage !== 'MONEY_SENT' && moneyAlreadySent(text))
@@ -122,14 +128,17 @@ function answer(s: Session, text: string, guardian: boolean): Session {
       }
     }
     case 'FAMILY_OFFER':
-      if (n === 'haan' || n === 'haan send it')
+      if (['haan', 'haan send it', 'haan tell them'].includes(n))
         return guardian
           ? { ...s, stage: 'FAMILY_CONFIRM' }
           : { ...s, stage: 'DONE', outcome: 'noContact' }
-      return n === 'nahi' || n === 'pata nahi' ? { ...s, stage: 'DONE' } : retry(s)
+      return ['nahi', 'pata nahi', 'nahi leave it'].includes(n)
+        ? { ...s, stage: 'DONE' }
+        : retry(s)
     case 'FAMILY_CONFIRM':
       if (n === 'haan send it' || n === 'haan send')
         return { ...s, stage: 'DONE', outcome: guardian ? 'draft' : 'noContact' }
+      if (n === 'haan') return { ...s, retries: 0, revision: s.revision + 1 }
       return n === 'nahi' ? { ...s, stage: 'DONE' } : retry(s)
     case 'GOLDEN_HOUR': {
       const details = [...s.details, n === 'pata nahi' ? '' : text]
@@ -209,7 +218,14 @@ export function step(s: Session, e: Event): Session {
       return { ...fresh(), stage: 'GREET', slow: s.slow }
     case 'ANSWER': {
       const n = normalise(e.text)
-      if (!n || (e.confidence !== undefined && e.confidence < 0.6)) return retry(s)
+      // Some mobile recognizers return zero for a final one-word choice. Read it
+      // back before acting. A second, exact yes/no can confirm that read-back.
+      const unscoredChoice =
+        e.confidence === 0 &&
+        hasAnswerButtons(s) &&
+        ['haan', 'nahi', 'pata nahi', 'haan send it'].includes(n)
+      if (!n || (!unscoredChoice && e.confidence !== undefined && e.confidence < 0.6))
+        return retry(s)
       const commands: Record<string, 'REPEAT' | 'STOP' | 'SLOW' | 'RESTART' | 'CALL'> = {
         repeat: 'REPEAT',
         stop: 'STOP',
@@ -225,13 +241,14 @@ export function step(s: Session, e: Event): Session {
       )
         return answer({ ...s, pending: null }, e.text, !!e.guardian)
       if (s.pending !== null) {
-        if (n === 'nahi') return { ...s, pending: null, retries: 0, revision: s.revision + 1 }
+        if (n === 'nahi')
+          return { ...s, pending: null, retries: 0, keyboard: false, revision: s.revision + 1 }
         if (n !== 'haan') return retry(s)
-        return answer({ ...s, pending: null, retries: 0 }, s.pending, !!e.guardian)
+        return answer({ ...s, pending: null, retries: 0, keyboard: false }, s.pending, !!e.guardian)
       }
       if (e.confidence !== undefined && e.confidence <= 0.85)
-        return { ...s, pending: e.text, retries: 0 }
-      return answer({ ...s, retries: 0 }, e.text, !!e.guardian)
+        return { ...s, pending: e.text, retries: 0, keyboard: false }
+      return answer({ ...s, retries: 0, keyboard: false }, e.text, !!e.guardian)
     }
   }
 }

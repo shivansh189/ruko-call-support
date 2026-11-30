@@ -42,6 +42,32 @@ it('requires a separate specific confirmation and a guardian', () => {
   expect(say(confirm, 'हाँ भेजो').outcome).toBe('draft')
   expect(say(confirm, 'no').outcome).toBe('finished')
 })
+it.each(['yes', 'यस', 'येस', 'हाँ जी', 'जी हाँ', 'हाँ बता दो'])(
+  'understands a spoken family offer response: %s',
+  (reply) => {
+    expect(say(next(triage('otp')), reply).stage).toBe('FAMILY_CONFIRM')
+  },
+)
+it.each(['no', 'नो', 'जी नहीं', 'नहीं जी', 'no thanks'])('declines by voice: %s', (reply) => {
+  const result = say(next(triage('otp')), reply)
+  expect(result).toMatchObject({ stage: 'DONE', outcome: 'finished' })
+})
+it('can listen again after a keyboard answer or silence fallback', () => {
+  const offer = next(triage('OTP'))
+  const fallback = step(step(offer, { type: 'SILENCE' }), { type: 'SILENCE' })
+  expect(fallback.keyboard).toBe(true)
+  expect(say(fallback, 'हाँ')).toMatchObject({ stage: 'FAMILY_CONFIRM', keyboard: false })
+})
+it('reads back an unscored final option before acting', () => {
+  const offer = next(triage('OTP'))
+  const pending = step(offer, { type: 'ANSWER', text: 'यस', confidence: 0, guardian: true })
+  expect(pending).toMatchObject({ stage: 'FAMILY_OFFER', pending: 'यस' })
+  const confirm = step(pending, { type: 'ANSWER', text: 'yes', confidence: 0, guardian: true })
+  expect(confirm).toMatchObject({ stage: 'FAMILY_CONFIRM', outcome: 'finished', pending: null })
+  expect(say(confirm, 'yes').outcome).toBe('finished')
+  expect(say(confirm, 'हाँ भेज दो').outcome).toBe('draft')
+  expect(step(offer, { type: 'ANSWER', text: 'हाँ', confidence: 0.3 }).retries).toBe(1)
+})
 it('collects five details after money was sent even from a family prompt', () => {
   const loss = say(next(triage('OTP')), 'पैसे चले गए')
   expect(loss.stage).toBe('MONEY_SENT')

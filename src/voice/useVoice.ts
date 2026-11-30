@@ -1,89 +1,130 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
-import type { Event, Session } from '../flow/machine'
+import { useEffect, useRef, useState } from 'react'
+import { hasAnswerButtons, type Event, type Fault, type Session } from '../flow/machine'
 import { browserRecognizer, listen } from './recognition'
 import { selectSpeaker } from './speech'
-export type VoiceStatus = 'idle' | 'speaking' | 'listening' | 'tap'
+
+export type VoiceStatus = 'idle' | 'speaking' | 'starting' | 'listening' | 'tap'
+
 export function useVoice(
   s: Session,
   lang: string,
   line: string,
   retryLine: string,
   suspended: boolean,
-  dispatch: (e: Event) => void,
+  dispatch: (e: Event, turn: Session) => void,
 ) {
-  const [status, setStatus] = useState<VoiceStatus>('idle'),
-    [interim, setInterim] = useState(''),
-    [silent, setSilent] = useState(false)
+  const [status, setStatus] = useState<VoiceStatus>('idle')
+  const [interim, setInterim] = useState('')
+  const [silent, setSilent] = useState(false)
+  const [choiceFault, setChoiceFault] = useState<Fault | null>(null)
   const [announcement, setAnnouncement] = useState('')
   const handler = useRef(dispatch)
   handler.current = dispatch
-  const cleanup = useRef<() => void>(() => {})
-  const startMic = useCallback(
-    (manual: boolean) => {
-      cleanup.current()
-      setStatus('listening')
-      cleanup.current = listen(
-        browserRecognizer(),
-        lang,
-        {
-          interim: setInterim,
-          answer: (text, confidence) => handler.current({ type: 'ANSWER', text, confidence }),
-          silence: () => handler.current({ type: 'SILENCE' }),
-          fault: (fault) => handler.current({ type: 'ERROR', fault }),
-          tap: () => setStatus('tap'),
-        },
-        manual,
-      )
-    },
-    [lang],
-  )
+  const manualStart = useRef<(() => void) | null>(null)
+  const sampleMicEnabled = useRef(false)
+
   useEffect(() => {
     let alive = true
-    cleanup.current()
-    cleanup.current = () => {}
+    let attempted = false
+    let stop = () => {}
     setStatus('idle')
     setInterim('')
     setSilent(false)
+    setChoiceFault(null)
+    if (!s.sample) sampleMicEnabled.current = false
     if (suspended || s.paused || s.stage === 'HOME') {
       setAnnouncement('')
       return
     }
     const send = (e: Event) => {
-      if (alive) handler.current(e)
+      if (alive) handler.current(e, s)
     }
     if (s.stage === 'TRIAGE') {
       send({ type: 'NEXT' })
       return
     }
     const automatic = ['GREET', 'VERDICT', 'MONEY_SENT'].includes(s.stage) && !s.callCard
-    const input = ['LISTEN', 'ASK', 'FAMILY_OFFER', 'FAMILY_CONFIRM', 'GOLDEN_HOUR'].includes(
-      s.stage,
-    )
+    const input =
+      !s.callCard &&
+      ['LISTEN', 'ASK', 'FAMILY_OFFER', 'FAMILY_CONFIRM', 'GOLDEN_HOUR'].includes(s.stage)
     const spoken = s.retries && input ? retryLine + ' ' + line : line
     setAnnouncement(spoken)
-    const after = () => {
-      if (!alive) return
+
+    function startMic(manual: boolean) {
+      if (!alive || !input || (attempted && !manual)) return
+      attempted = true
+      stop()
+      setInterim('')
+      setChoiceFault(null)
+      setStatus('starting')
+      stop = listen(
+        browserRecognizer(),
+        lang,
+        {
+          ready: () => {
+            if (s.sample) sampleMicEnabled.current = true
+            setStatus('listening')
+          },
+          interim: setInterim,
+          answer: (text, confidence) => send({ type: 'ANSWER', text, confidence }),
+          silence: () => send({ type: 'SILENCE' }),
+          tap: () => setStatus('tap'),
+          fault: (fault) => {
+            if (hasAnswerButtons(s)) {
+              setChoiceFault(fault)
+              setStatus('tap')
+            } else send({ type: 'ERROR', fault })
+          },
+        },
+        manual,
+      )
+    }
+
+    if (input) manualStart.current = () => startMic(true)
+    async function afterPrompt() {
+      if (!alive || attempted) return
       if (automatic) {
         send({ type: 'NEXT' })
         return
       }
-      if (input && !s.keyboard && !s.sample && !s.callCard) startMic(false)
-      else setStatus('idle')
+      if (!input || s.keyboard) {
+        setStatus('idle')
+        return
+      }
+      // A scripted introduction is usable without requesting microphone access.
+      // If permission already exists, its choices listen like a live conversation.
+      if (s.sample && !sampleMicEnabled.current) {
+        let granted = false
+        if (navigator.onLine && browserRecognizer()) {
+          try {
+            const permission = await navigator.permissions.query({
+              name: 'microphone' as PermissionName,
+            })
+            granted = permission.state === 'granted'
+          } catch {
+            /* Browsers without microphone permission queries use the tap control. */
+          }
+        }
+        if (!alive || attempted) return
+        if (!granted) {
+          setStatus('tap')
+          return
+        }
+      }
+      startMic(false)
     }
-    // A sample is a silent, tap-through path unless the user requests a spoken replay.
-    if (
-      (s.sample && !s.revision) ||
-      (!s.pending && !s.retries && s.stage === 'LISTEN' && !s.revision && !s.callCard)
-    ) {
-      after()
+
+    const greetingJustFinished =
+      !s.pending && !s.retries && s.stage === 'LISTEN' && !s.revision && !s.callCard
+    if ((s.sample && !s.revision) || greetingJustFinished) {
+      void afterPrompt()
     } else if (line) {
       setStatus('speaking')
-      // Defer synchronous adapter failures until cancellation ownership is installed.
-      cleanup.current = selectSpeaker().say(
+      stop = selectSpeaker().say(
         spoken,
         lang,
         s.slow ? 0.75 : 0.9,
-        () => queueMicrotask(after),
+        () => queueMicrotask(afterPrompt),
         () => {
           if (alive) setSilent(true)
         },
@@ -91,9 +132,17 @@ export function useVoice(
     }
     return () => {
       alive = false
-      cleanup.current()
-      cleanup.current = () => {}
+      manualStart.current = null
+      stop()
     }
-  }, [s, lang, line, retryLine, suspended, startMic])
-  return { status, interim, silent, announcement, startMic: () => startMic(true) }
+  }, [s, lang, line, retryLine, suspended])
+
+  return {
+    status,
+    interim,
+    silent,
+    choiceFault,
+    announcement,
+    startMic: () => manualStart.current?.(),
+  }
 }

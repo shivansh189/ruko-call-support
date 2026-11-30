@@ -1,5 +1,6 @@
 import type { Fault } from '../flow/machine'
 export interface RecognitionCallbacks {
+  ready: () => void
   interim: (s: string) => void
   answer: (s: string, confidence?: number) => void
   silence: () => void
@@ -13,6 +14,7 @@ interface Recognizer {
   lang: string
   continuous: boolean
   interimResults: boolean
+  onstart?: (() => void) | null
   onresult: ((e: ResultEvent) => void) | null
   onend: (() => void) | null
   onerror: ((e: { error: string }) => void) | null
@@ -52,6 +54,9 @@ export function listen(
       action()
     }
   }
+  rec.onstart = () => {
+    if (active) cb.ready()
+  }
   rec.onresult = (event) => {
     const result = event.results[event.results.length - 1]
     if (!active || !result) return
@@ -63,7 +68,7 @@ export function listen(
   rec.onerror = ({ error }) =>
     finish(() => {
       if (error === 'no-speech') cb.silence()
-      else if (error === 'not-allowed' && !manual) cb.tap()
+      else if (error === 'aborted' || (error === 'not-allowed' && !manual)) cb.tap()
       else {
         const faults: Record<string, Fault> = {
           'not-allowed': 'blocked',
@@ -82,6 +87,7 @@ export function listen(
   }
   return () => {
     active = false
+    rec.onstart = null
     rec.onend = null
     rec.onresult = null
     rec.onerror = null

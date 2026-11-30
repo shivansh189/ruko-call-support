@@ -54,11 +54,12 @@ export const browserSpeech: Speaker = {
       finish(true)
     }
     return () => {
+      const stillSpeaking = active
       active = false
       clearTimeout(timer)
       utterance.onend = null
       utterance.onerror = null
-      synth.cancel()
+      if (stillSpeaking) synth.cancel()
     }
   },
 }

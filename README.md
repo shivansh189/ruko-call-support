@@ -23,6 +23,8 @@ When a caller claims to be an official and demands payment, an older adult may n
 - **Voice and fallback.** Hindi is the default. English switches both the interface and speech locale. Browser synthesis finishes before recognition begins. Silence triggers a retry. Two unclear attempts reveal a keyboard/dictation field. An audio-controls menu supports repeat, slower speech, pause and restart. Spoken commands work during a listening turn.
 - **Offline.** Once the production app has loaded online and installed its service worker, the app shell, fonts, rule engine, samples and keyboard flow work offline. Browser recognition needs connectivity. Opening WhatsApp and the reporting portal requires their respective services.
 
+When a choice appears, wait for the listening indicator and say your answer, or tap a button. On the family question, “हाँ”, “yes”, “नहीं” and “no” all work in Hindi mode. Opening the family draft requires the separate “हाँ, भेजो” confirmation. If the browser needs a gesture to reopen the microphone, tap **बोलकर जवाब दें**.
+
 ## Privacy and real-world limits
 
 Ruko uses no accounts, analytics, audio recorder or transcript API. Live answers and the reporting card are held in session memory and clear on Home or reload. A guardian contact and an explicitly approved message are the two kinds of information the app writes to local storage. A family message uses a short paraphrase of a detected cue. Free-form details, transaction IDs and OTP values are excluded from it. Shared-browser users can see the saved contact and messages.

@@ -15,11 +15,13 @@ function fixture(manual = false) {
     continuous = true
     interimResults = false
     onend: (() => void) | null = null
+    onstart: (() => void) | null = null
     onerror: ((e: { error: string }) => void) | null = null
     onresult: ((e: any) => void) | null = null
   }
   let instance!: Fake
   const cb: RecognitionCallbacks = {
+    ready: vi.fn(),
     interim: vi.fn(),
     answer: vi.fn(),
     silence: vi.fn(),
@@ -32,6 +34,9 @@ function fixture(manual = false) {
 it('delivers final recognition once, with interim updates', () => {
   const { cb, rec } = fixture()
   expect([rec.lang, rec.continuous, rec.interimResults]).toEqual(['hi-IN', false, true])
+  expect(cb.ready).not.toHaveBeenCalled()
+  rec.onstart?.()
+  expect(cb.ready).toHaveBeenCalledOnce()
   rec.onresult?.({ results: [{ 0: { transcript: 'hello' }, isFinal: false }] })
   rec.onresult?.({ results: [{ 0: { transcript: 'hello', confidence: 0.8 }, isFinal: true }] })
   rec.onend?.()
@@ -79,6 +84,7 @@ it('releases turn only when speech ends and silences stale callbacks', () => {
   expect(done).toHaveBeenCalledOnce()
   cancel()
   expect(u.onend).toBeNull()
+  expect(synth.cancel).not.toHaveBeenCalled()
 })
 it('validates guardian destination and encodes the draft', () => {
   expect(numberForWhatsApp('12345')).toBeNull()

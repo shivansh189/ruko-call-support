@@ -16,8 +16,8 @@ function clean(input: string): string {
 
 // Each row maps equivalent spellings to the token (or phrase) before the bar.
 const rows = `
-haan|हाँ|हां|हो|जी हाँ|जी हां|han|haan ji|yes|yeah
-nahi|नहीं|नही|nahin|no|nope
+haan|हाँ|हां|हो|जी हाँ|जी हां|हाँ जी|हां जी|han|haan ji|ji haan|haanji|yes|yeah|yes please|यस|येस
+nahi|नहीं|नही|nahin|जी नहीं|जी नही|नहीं जी|ji nahi|ji nahin|nahi ji|no|nope|no thanks|no thank you|नो
 pata nahi|पता नहीं|पता नही|मालूम नहीं|dont know|i dont know|not sure|unsure|yaad nahi|याद नहीं
 ek|एक|one
 do|दो|two
@@ -117,7 +117,9 @@ i called the old number|पुराने नंबर पर फोन कर�
 own transaction|खुद के ट्रांजैक्शन|खुद के ट्रांजेक्शन|khud ke transaction|my own transaction|my own payment|my own purchase
 money sent|पैसे चले गए|पैसे चले गये|पैसे भेज दिए|पैसे भेज दिये|पैसे भेज दिए हैं|ट्रांसफर हो गए|paise chale gaye|paise bhej diye|transfer ho gaye|i already paid|i already sent money|i sent the money|i sent money|i have sent money|money is gone
 before payment|पैसे भेजने से पहले|paise bhejne se pehle|before sending money|before i send money
-send it|भेजो|भेजिए|bhejo|send it
+send it|भेजो|भेजिए|भेज दो|भेज दीजिए|bhejo|bhej do|bhej dijiye|send it|सेंड इट
+tell them|बता दो|बता दीजिए|bata do|bata dijiye
+leave it|रहने दो|मत बताओ|rehne do|mat batao
 repeat|फिर से बोलिए|फिर से बोलिये|phir se boliye|repeat that|say that again
 stop|रुकिए|रुकिये|rukiye|stop talking
 slower|धीरे बोलिए|धीरे बोलिये|dheere boliye|speak slower

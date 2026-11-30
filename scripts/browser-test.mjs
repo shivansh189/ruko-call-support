@@ -80,6 +80,7 @@ try {
       start() {
         window.__rec = this
         if (window.__busy) window.__overlap = true
+        this.onstart?.()
       }
       abort() {
         if (window.__rec === this) window.__rec = null
@@ -244,11 +245,13 @@ try {
   await button(hi.speak).click()
   await source('OTP 123456', 0.7)
   await present(page.getByText(hi.confirmDetail.replace('{detail}', 'OTP 123456'), { exact: true }))
-  await button(hi.yes).click()
+  await source('जी हाँ')
   await present(page.getByText(hi.offer, { exact: true }))
-  await button(hi.yes).click()
+  await source('यस')
+  await present(page.getByText(hi.confirm, { exact: true }))
+  await present(page.getByText(hi.listenSend, { exact: true }))
   assert.equal(await page.evaluate(() => localStorage.getItem('ruko.alerts.v1')), null)
-  await button(hi.send).click()
+  await source('हाँ भेज दो')
   await present(page.getByRole('link', { name: hi.openDraft }))
   const opened = await page.evaluate(() => window.__opened)
   assert.equal(opened.length, 1)
@@ -257,6 +260,38 @@ try {
   assert.equal(saved.length, 1)
   assert.ok(!saved[0].text.includes('123456'))
   await home()
+  // Choosing the keyboard for the story must not silence the following family question.
+  await button(hi.speak).click()
+  await recReady()
+  await button(hi.useText).click()
+  await page.getByRole('textbox').fill('OTP')
+  await button(hi.submit).click()
+  await present(page.getByText(hi.offer, { exact: true }))
+  await present(page.getByText(hi.listenChoice, { exact: true }))
+  await source('नो')
+  await present(page.getByText(hi.done, { exact: true }))
+  assert.equal(await page.evaluate(() => window.__opened.length), 1)
+  await home()
+  // Previously granted voice access also works on scripted choice screens.
+  await ctx.grantPermissions(['microphone'], { origin: new URL(url).origin })
+  await sample(3)
+  await present(button(hi.unknown))
+  await source('पता नहीं')
+  await source('no')
+  await source('जी नहीं')
+  await present(page.getByText(hi.offer, { exact: true }))
+  await recError('audio-capture')
+  await present(page.getByText(hi.faults.microphone, { exact: true }))
+  await present(button(hi.no))
+  await button(hi.manual).click()
+  await source('नहीं')
+  await present(page.getByText(hi.done, { exact: true }))
+  await home()
+  await sample(5)
+  for (const reply of ['पाँच हज़ार', 'कल', 'UPI', 'पता नहीं', 'पता नहीं']) await source(reply)
+  await present(page.getByRole('heading', { name: hi.report }))
+  assert.equal(await page.locator('.report dd').first().innerText(), '₹5,000')
+  await home()
   await button(hi.changeLang).click()
   await present(button(en.speak))
   await button(en.speak).click()
@@ -264,10 +299,15 @@ try {
   await source('Trading group fifty thousand')
   await present(page.getByText(en.offer, { exact: true }))
   assert.equal(await page.locator('.risk').innerText(), en.levels.HIGH)
+  await source('No')
+  await present(page.getByText(en.done, { exact: true }))
   assert.equal(await page.evaluate(() => window.__overlap), false)
   assert.deepEqual(errors, [])
   console.log(
     'PASS family consent, redacted summary, exact WhatsApp destination, confidence check, English voice prompts and prepayment',
+  )
+  console.log(
+    'PASS spoken selections in Hindi, Hinglish and English, including after typing, in samples, and after a mic fault',
   )
   await ctx.close()
 } finally {

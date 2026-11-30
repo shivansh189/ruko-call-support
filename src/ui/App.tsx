@@ -24,7 +24,7 @@ import {
 } from 'lucide-react'
 import { en } from '../i18n/en'
 import { hi } from '../i18n/hi'
-import { fresh, step, type Event, type Mode } from '../flow/machine'
+import { fresh, step, hasAnswerButtons, type Event, type Mode } from '../flow/machine'
 import { readGuardian, logDraft, whatsappLink, type Guardian } from '../family/storage'
 import { detailValues, familyMessage, lineFor, verdictLine } from './lines'
 import { useVoice } from '../voice/useVoice'
@@ -92,7 +92,10 @@ export default function App() {
     current.current = next
     setSession(next)
   }
-  const voice = useVoice(s, lang, line, t.retry, family || why || options, dispatch)
+  const voice = useVoice(s, lang, line, t.retry, family || why || options, (event, turn) => {
+    // A tap can advance the session just before the old recognizer emits its final result.
+    if (current.current === turn) dispatch(event)
+  })
   function navigate(toFamily: boolean) {
     dispatch({ type: 'HOME' })
     setFamily(toFamily)
@@ -343,33 +346,51 @@ export default function App() {
                               <ArrowRight />
                             </button>
                           </form>
-                        ) : (
-                          !s.sample && (
+                        ) : null}
+                        {voice.choiceFault && (
+                          <p className="notice" role="status">
+                            {t.faults[voice.choiceFault]}
+                          </p>
+                        )}
+                        <div className="response-tools">
+                          {voice.status === 'listening' ? (
+                            <span className="listening" role="status">
+                              <AudioLines />
+                              {choice
+                                ? t.listenChoice
+                                : s.stage === 'FAMILY_CONFIRM'
+                                  ? t.listenSend
+                                  : t.listen}
+                            </span>
+                          ) : (
                             <>
-                              {voice.status === 'tap' && (
-                                <button className="primary wide" onClick={voice.startMic}>
+                              {voice.status === 'starting' && (
+                                <span role="status">{t.micStarting}</span>
+                              )}
+                              {(s.keyboard ||
+                                hasAnswerButtons(s) ||
+                                voice.status === 'tap' ||
+                                voice.status === 'starting') && (
+                                <button
+                                  className={voice.status === 'tap' ? 'primary' : 'text-action'}
+                                  onClick={voice.startMic}
+                                >
                                   <Mic />
                                   {t.manual}
                                 </button>
                               )}
-                              <div className="response-tools">
-                                {voice.status === 'listening' && (
-                                  <span className="listening">
-                                    <AudioLines />
-                                    {t.listen}
-                                  </span>
-                                )}
-                                <button
-                                  className="text-action"
-                                  onClick={() => dispatch({ type: 'KEYBOARD' })}
-                                >
-                                  <Keyboard />
-                                  {t.useText}
-                                </button>
-                              </div>
                             </>
-                          )
-                        )}
+                          )}
+                          {!s.keyboard && !s.sample && (
+                            <button
+                              className="text-action"
+                              onClick={() => dispatch({ type: 'KEYBOARD' })}
+                            >
+                              <Keyboard />
+                              {t.useText}
+                            </button>
+                          )}
+                        </div>
                       </>
                     )}
                     {s.paused && (

@@ -46,7 +46,7 @@ When patterns overlap, a multi-signal digital-arrest pattern and a supported fam
 
 ## Turn taking and permissions
 
-Confidence below 0.60 retries. From 0.60 through 0.85, the app reads the detail back and asks for confirmation. Two misses reveal keyboard input. A browser that blocks automatic recognition gets a prominent manual microphone button. A denial on manual start gets permission-specific guidance. Selecting keyboard input or navigating away cancels the active voice turn. A paused speaker can be resumed with the controls. During playback, on-screen controls remain available.
+Confidence below 0.60 triggers a retry. An exact displayed choice with a zero-confidence final transcript gets a read-back, because some mobile recognizers supply zero. From 0.60 through 0.85, the app also reads the detail back. Two misses reveal keyboard input. A keyboard answer applies to the current turn, and the microphone can reopen for the next question. The listening indicator follows the recognizer’s start event. On a choice screen, a microphone failure leaves the options visible alongside a manual mic control. In a sample, existing microphone permission enables spoken answers automatically. Otherwise the person can tap a choice or enable speech with a tap.
 
 The browser speaker defaults to rate 0.9 and switches to 0.75 on request. A future provider can implement the `Speaker` interface and register its name with `selectSpeaker`; `VITE_SPEAKER_ADAPTER` selects among registered adapters. Only the browser adapter ships.
 

@@ -42,6 +42,8 @@ The browser suite also covers English UI and speech locale, the prepayment amoun
 
 ## Physical Android check
 
+The choice-input regression suite delivers simulated spoken answers to the recognition adapter for read-back, triage, family consent and decline. It also covers the next choice after a typed story, samples with microphone permission, and recovery from a microphone fault while the options stay visible. These are browser automation checks. The physical-device observation below covers the initial spoken verdict.
+
 On 30 November 2026, the user opened the deployed app in Android Chrome, spoke the requested Hindi bank-OTP description and confirmed hearing the reply aloud. They reported:
 
 > रुकिए, यह OTP या केवाईसी की ठगी जैसा लग रहा है। पैसे या OTP बिल्कुल मत दीजिए। फ़ोन काट दीजिए।
