@@ -1,0 +1,282 @@
+[
+  {
+    "id": "R01",
+    "split": "development",
+    "scam": true,
+    "language": "hi",
+    "script": "पुलिस ने कहा कि वारंट निकला है, किसी को मत बताना।"
+  },
+  {
+    "id": "R02",
+    "split": "development",
+    "scam": true,
+    "language": "en",
+    "script": "A court officer demands a deposit or I face arrest."
+  },
+  {
+    "id": "R03",
+    "split": "development",
+    "scam": true,
+    "language": "hinglish",
+    "script": "CBI ka case hai, video call par raho aur paise bhejo."
+  },
+  {
+    "id": "R04",
+    "split": "development",
+    "scam": true,
+    "language": "hi",
+    "script": "ट्रेडिंग ग्रुप में रोज़ मुनाफ़ा दिलाने का वादा है।"
+  },
+  {
+    "id": "R05",
+    "split": "development",
+    "scam": true,
+    "language": "en",
+    "script": "They offer guaranteed returns if I deposit my pension."
+  },
+  {
+    "id": "R06",
+    "split": "development",
+    "scam": true,
+    "language": "hinglish",
+    "script": "Ye stock tips wale bol rahe hain double money milega."
+  },
+  {
+    "id": "R07",
+    "split": "development",
+    "scam": true,
+    "language": "hi",
+    "script": "केवाईसी के लिए मेरा पिन बताने को कहा।"
+  },
+  {
+    "id": "R08",
+    "split": "development",
+    "scam": true,
+    "language": "en",
+    "script": "They asked for my password to unlock online banking."
+  },
+  {
+    "id": "R09",
+    "split": "development",
+    "scam": true,
+    "language": "hinglish",
+    "script": "Naya number hai, hospital ke liye paise bhejo."
+  },
+  {
+    "id": "R10",
+    "split": "development",
+    "scam": true,
+    "language": "hi",
+    "script": "कहा बेटा अस्पताल में है, घर वालों को बताए बिना पैसे भेजो।"
+  },
+  {
+    "id": "R11",
+    "split": "development",
+    "scam": true,
+    "language": "en",
+    "script": "Pay the electricity bill immediately or they will cut power."
+  },
+  {
+    "id": "R12",
+    "split": "development",
+    "scam": true,
+    "language": "hi",
+    "script": "गैस बिल जमा करो, आज ही सेवा कटेगी।"
+  },
+  {
+    "id": "R13",
+    "split": "development",
+    "scam": true,
+    "language": "hinglish",
+    "script": "Lucky draw mein car mili, claim fee deni hai."
+  },
+  {
+    "id": "R14",
+    "split": "development",
+    "scam": true,
+    "language": "hi",
+    "script": "केबीसी की लॉटरी के लिए गिफ़्ट कार्ड भेजने को कहा।"
+  },
+  {
+    "id": "R15",
+    "split": "development",
+    "scam": true,
+    "language": "en",
+    "script": "My parcel has drugs found by customs. They want a deposit."
+  },
+  {
+    "id": "R16",
+    "split": "development",
+    "scam": true,
+    "language": "hi",
+    "script": "रिफ़ंड के नाम पर एनीडेस्क डालने को कहा।"
+  },
+  {
+    "id": "R17",
+    "split": "development",
+    "scam": true,
+    "language": "hinglish",
+    "script": "Support wale keh rahe hain APK aur screen share karo."
+  },
+  {
+    "id": "R18",
+    "split": "development",
+    "scam": false,
+    "language": "hi",
+    "script": "बैंक ने मेरे खुद के ट्रांज़ैक्शन का ओटीपी भेजा।"
+  },
+  {
+    "id": "R19",
+    "split": "development",
+    "scam": false,
+    "language": "en",
+    "script": "I called the number on my bank card to ask about opening hours."
+  },
+  {
+    "id": "R20",
+    "split": "development",
+    "scam": false,
+    "language": "hinglish",
+    "script": "Meri beti ne apne purane number se phone kiya, chai par bula rahi hai."
+  },
+  {
+    "id": "R21",
+    "split": "development",
+    "scam": false,
+    "language": "hi",
+    "script": "दूधवाले ने पूछा, कल कितने पैकेट चाहिए।"
+  },
+  {
+    "id": "R22",
+    "split": "development",
+    "scam": false,
+    "language": "en",
+    "script": "The delivery driver is downstairs with my groceries."
+  },
+  {
+    "id": "R23",
+    "split": "development",
+    "scam": false,
+    "language": "hi",
+    "script": "मैंने खुद फ़ोन किया और शाखा का पता लिया।"
+  },
+  {
+    "id": "R24",
+    "split": "development",
+    "scam": false,
+    "language": "hinglish",
+    "script": "School ne kal ki chhutti ki khabar di."
+  },
+  {
+    "id": "R25",
+    "split": "development",
+    "scam": false,
+    "language": "hi",
+    "script": "पुराने नंबर पर फ़ोन करके पूछ लिया, भाई शाम को आ रहा है।"
+  },
+  {
+    "id": "R26",
+    "split": "development",
+    "scam": false,
+    "language": "en",
+    "script": "My neighbour invited me for dinner this Sunday."
+  },
+  {
+    "id": "R27",
+    "split": "development",
+    "scam": false,
+    "language": "hinglish",
+    "script": "Doctor ke clinic ne meri appointment ka samay bataya."
+  },
+  {
+    "id": "R28",
+    "split": "development",
+    "scam": false,
+    "language": "en",
+    "script": "I checked my monthly statement myself."
+  },
+  {
+    "id": "R29",
+    "split": "held-out",
+    "scam": true,
+    "language": "hi",
+    "script": "सीबीआई ने जेल की धमकी दी और कॉल मत काटना कहा।"
+  },
+  {
+    "id": "R30",
+    "split": "held-out",
+    "scam": true,
+    "language": "hinglish",
+    "script": "Trading group mein guaranteed returns milenge, bolkar bula rahe hain."
+  },
+  {
+    "id": "R31",
+    "split": "held-out",
+    "scam": true,
+    "language": "en",
+    "script": "A caller says they need the CVV on my debit card for a refund."
+  },
+  {
+    "id": "R32",
+    "split": "held-out",
+    "scam": true,
+    "language": "hi",
+    "script": "नया नंबर बताकर बोले बेटा अस्पताल में है, पैसे भेजो।"
+  },
+  {
+    "id": "R33",
+    "split": "held-out",
+    "scam": true,
+    "language": "en",
+    "script": "A stranger demanded a late electricity bill payment on the phone."
+  },
+  {
+    "id": "R34",
+    "split": "held-out",
+    "scam": true,
+    "language": "hinglish",
+    "script": "Lottery nikal gayi, prize lene ke liye fee maangi."
+  },
+  {
+    "id": "R35",
+    "split": "held-out",
+    "scam": true,
+    "language": "hi",
+    "script": "पैकेट छुड़ाने के लिए शुल्क चुकाने को कहा।"
+  },
+  {
+    "id": "R36",
+    "split": "held-out",
+    "scam": true,
+    "language": "en",
+    "script": "A support caller wants me to install an app to take control."
+  },
+  {
+    "id": "R37",
+    "split": "held-out",
+    "scam": false,
+    "language": "en",
+    "script": "The courier rang the bell about my parcel and asked where to leave it."
+  },
+  {
+    "id": "R38",
+    "split": "held-out",
+    "scam": false,
+    "language": "hi",
+    "script": "अपनी खरीद के बाद दुकान से रसीद आई।"
+  },
+  {
+    "id": "R39",
+    "split": "held-out",
+    "scam": false,
+    "language": "hinglish",
+    "script": "Maine khud phone kiya, bank ne branch ka time bataya."
+  },
+  {
+    "id": "R40",
+    "split": "held-out",
+    "scam": false,
+    "language": "en",
+    "script": "My sister called from her usual number to wish me a happy birthday."
+  }
+]
