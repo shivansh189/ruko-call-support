@@ -1,0 +1,29 @@
+{
+  "name": "ruko",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "test": "vitest run",
+    "build": "tsc -p tsconfig.json && vite build && node scripts/offline.mjs",
+    "preview": "vite preview",
+    "eval": "tsx eval/run.ts",
+    "test:browser": "node scripts/browser-test.mjs"
+  },
+  "dependencies": {
+    "react": "^19.2.0",
+    "react-dom": "^19.2.0",
+    "lucide-react": "^0.468.0"
+  },
+  "devDependencies": {
+    "@types/react": "^19.2.0",
+    "@types/react-dom": "^19.2.0",
+    "@types/node": "^24.0.0",
+    "typescript": "~5.9.3",
+    "vite": "^7.3.0",
+    "vitest": "^4.0.0",
+    "tsx": "^4.20.0",
+    "playwright": "^1.55.0"
+  }
+}
