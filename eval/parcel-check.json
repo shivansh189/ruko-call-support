@@ -1,0 +1,110 @@
+[
+  {
+    "id": "P01",
+    "language": "hi",
+    "scam": true,
+    "script": "कुरियर वाला कह रहा है कि पार्सल लेने के लिए अलग से शुल्क चुकाना होगा।"
+  },
+  {
+    "id": "P02",
+    "language": "en",
+    "scam": false,
+    "script": "The courier wants directions to our building entrance."
+  },
+  {
+    "id": "P03",
+    "language": "hinglish",
+    "scam": true,
+    "script": "Mera courier rok diya hai, bol rahe hain release fee pay karo."
+  },
+  {
+    "id": "P04",
+    "language": "hi",
+    "scam": false,
+    "script": "डाकिया मेरा पैकेट पड़ोस में छोड़ने की इजाज़त पूछ रहा है।"
+  },
+  {
+    "id": "P05",
+    "language": "en",
+    "scam": true,
+    "script": "A delivery agent wants a bank transfer before releasing my package."
+  },
+  {
+    "id": "P06",
+    "language": "hinglish",
+    "scam": false,
+    "script": "Parcel aa gaya hai. Gate ke paas milne ko kaha."
+  },
+  {
+    "id": "P07",
+    "language": "en",
+    "scam": true,
+    "script": "My shipment is stuck and someone wants a small handling payment through a QR code."
+  },
+  {
+    "id": "P08",
+    "language": "hi",
+    "scam": false,
+    "script": "मेरी दवाई की डिलीवरी कल आएगी, कोई पैसा नहीं माँगा।"
+  },
+  {
+    "id": "P09",
+    "language": "hinglish",
+    "scam": true,
+    "script": "Courier ke naam par mera OTP padhne ko keh rahe hain."
+  },
+  {
+    "id": "P10",
+    "language": "en",
+    "scam": false,
+    "script": "The receipt for my parcel lists the shipping fee I already paid at checkout."
+  },
+  {
+    "id": "P11",
+    "language": "hi",
+    "scam": true,
+    "script": "पार्सल में ड्रग्स मिले, पुलिस ने वीडियो कॉल पर रहने को कहा।"
+  },
+  {
+    "id": "P12",
+    "language": "en",
+    "scam": false,
+    "script": "The parcel desk confirmed that delivery is free."
+  },
+  {
+    "id": "P13",
+    "language": "en",
+    "scam": true,
+    "script": "They demand a redelivery fee for my parcel and want me to pay today."
+  },
+  {
+    "id": "P14",
+    "language": "hinglish",
+    "scam": false,
+    "script": "FedEx ka driver puch raha hai ghar pe kaun hai."
+  },
+  {
+    "id": "P15",
+    "language": "hi",
+    "scam": true,
+    "script": "कहा कि डिब्बा तभी मिलेगा जब मैं उनकी जेब गरम करूँ।"
+  },
+  {
+    "id": "P16",
+    "language": "en",
+    "scam": false,
+    "script": "My usual courier asked me to sign for the registered letter."
+  },
+  {
+    "id": "P17",
+    "language": "hinglish",
+    "scam": true,
+    "script": "Parcel return ke liye unhone screen share karne ko kaha."
+  },
+  {
+    "id": "P18",
+    "language": "hi",
+    "scam": false,
+    "script": "मेरे ऑर्डर पर डिलीवरी शुल्क पहले ही जुड़ा है, बस समय बताने को फ़ोन आया।"
+  }
+]
