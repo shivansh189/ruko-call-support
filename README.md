@@ -18,7 +18,8 @@ When a caller claims to be an official and demands payment, an older adult may n
 
 - **Call assessment.** A local dictionary, 14 weighted signals and two mitigating signals generate a score, a concern level and a pattern. Four combinations of evidence can trigger an immediate high-concern response. An unclear description gets at most three follow-up questions.
 - **Before paying.** Describe the recipient, reason and amount. A recognised amount of ₹50,000 or more raises the concern level by one step, up to high.
-- **Family.** A guardian enters one contact on this browser. The elder accepts the offer and separately confirms the draft. WhatsApp opens with a prefilled message. The person taps Send there. A confirmed draft stays in the browser’s family log even if WhatsApp is closed before sending.
+- **Family directory.** Open **मेरा परिवार** to see each saved name, relationship and WhatsApp number. Add, edit or remove a member. An existing single contact carries over on the same browser. During an alert, choose a person by name, relationship, list number or tap. Ruko reads back their name and last four digits and asks for separate confirmation. WhatsApp opens a prefilled message that the person sends themselves.
+- **Spoken reasons and delivery calls.** Ruko names an evidence-backed warning sign in its spoken verdict. For an ordinary delivery description, it asks whether the caller wanted an extra release or redelivery fee. A reported fee demand changes the assessment.
 - **After a loss.** Ruko collects amount, time, payment method, recipient and optional transaction ID. The card and spoken read-out help the person call 1930 or visit the official portal. Filing and follow-up happen through those channels.
 - **Voice and fallback.** Hindi is the default. English switches both the interface and speech locale. Browser synthesis finishes before recognition begins. Silence triggers a retry. Two unclear attempts reveal a keyboard/dictation field. An audio-controls menu supports repeat, slower speech, pause and restart. Spoken commands work during a listening turn.
 - **Offline.** Once the production app has loaded online and installed its service worker, the app shell, fonts, rule engine, samples and keyboard flow work offline. Browser recognition needs connectivity. Opening WhatsApp and the reporting portal requires their respective services.
@@ -27,7 +28,7 @@ When a choice appears, wait for the listening indicator and say your answer, or 
 
 ## Privacy and real-world limits
 
-Ruko uses no accounts, analytics, audio recorder or transcript API. Live answers and the reporting card are held in session memory and clear on Home or reload. A guardian contact and an explicitly approved message are the two kinds of information the app writes to local storage. A family message uses a short paraphrase of a detected cue. Free-form details, transaction IDs and OTP values are excluded from it. Shared-browser users can see the saved contact and messages.
+Ruko uses no accounts, analytics, audio recorder or transcript API. Live answers and the reporting card are held in session memory and clear on Home or reload. The family directory stays in this browser’s IndexedDB. Explicitly approved drafts stay in local storage, including the recipient’s name for new entries. The family message uses a paraphrase of a detected cue and omits raw session details and OTP values. Anyone sharing that browser profile can see the directory and approved drafts.
 
 The browser or operating system may process speech through its own service. WhatsApp receives the approved message and destination when opened. Vercel serves the app and may maintain ordinary hosting logs. Installed voices, microphone permissions and browser support vary. The samples simulate input. Automated tests also simulate speech-provider events and intercept the WhatsApp handoff.
 
@@ -54,6 +55,6 @@ On Vercel, import the repository as a Vite project. Build with `npm run build` a
 
 ## Evidence
 
-All ten specified acceptance cases passed in Chrome automation. The builder also received a user-confirmed physical Android Chrome test for the Hindi bank-OTP example. The user spoke the description and heard the correct Hindi response aloud. On the 12-script held-out evaluation, precision, recall and F1 were each 0.875. One release-fee scam was missed and one ordinary parcel delivery was flagged.
+All ten original acceptance cases passed in Chrome automation, alongside family migration, editing, voice selection and destination-change checks. A user previously confirmed hearing the Hindi OTP verdict in Android Chrome. On 18 additional synthetic delivery descriptions frozen before the parcel update, the engine flagged seven of nine scams and zero of nine ordinary deliveries. Two scams were missed. The two errors in the original 12-script evaluation are now regression checks.
 
 [Architecture](docs/ARCHITECTURE.md) · [Evaluation and acceptance](docs/EVAL.md) · [90-second demo](docs/DEMO_SCRIPT.md) · [Claims ledger](docs/CLAIMS.md)

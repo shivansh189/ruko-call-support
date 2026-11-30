@@ -15,7 +15,9 @@ flowchart TD
     Q --> E
     E -->|High or questioning complete| V[Explain verdict]
     V --> O[Offer family message]
-    O -->|Yes and guardian available| F[Read confirmation prompt]
+    O -->|One saved member| F[Read recipient and last four digits]
+    O -->|Several members| P[Choose by name, relationship, number or tap]
+    P --> F
     F -->|Explicit approval| W[Save paraphrased draft and open wa.me]
     W --> T[Person taps Send in WhatsApp]
     O -->|Declined| D[Finish]
@@ -30,7 +32,7 @@ flowchart TD
 | Conversation | `src/flow/machine.ts` | Pure state transitions, confidence checks, explicit consent, maximum question count and five loss fields. |
 | Voice | `src/voice/recognition.ts`, `speech.ts`, `useVoice.ts` | Prefixed/unprefixed browser input, output matching by locale, sequential turns, callback cancellation and recovery. |
 | Presentation | `src/ui/`, `src/i18n/` | Hindi and English strings, large controls, live speech text, focus handling, explainability panel and a five-field card. |
-| Device storage | `src/family/storage.ts` | Validates the guardian, encodes WhatsApp drafts and records confirmations. |
+| Family and storage | `src/family/directory.ts`, `recipient.ts`, `storage.ts` | Transactional member edits, voice selection, migration, destination validation and local approved drafts. |
 | Offline installation | `scripts/offline.mjs`, `public/manifest.webmanifest` | Content hashes version the app shell. The cache contains static files only. |
 | Evaluation | `eval/`, `tests/`, `scripts/browser-test.mjs` | Synthetic labelled scripts, unit tests and interaction tests against a production build. |
 
@@ -40,7 +42,7 @@ Add the weights of the distinct matched signals and clamp to 0–100. A score be
 
 The brief supplied a utility weight of 25 and also required a bill-only call to reach medium. The implementation uses 30 for the utility cue. Its OTP acceptance cases distinguish a received code for a self-initiated transaction from a request to share a code. The engine has a narrow exception for an explicit own-transaction receipt. A request to disclose credentials still triggers high concern.
 
-The three follow-ups each ask about one fact suitable for a yes/no answer: an authority claim, a request for money, and a secrecy request. This avoids interpreting one “yes” as an admission that the caller asked for an OTP. A confirmed signal records the actual answer and question. Spoken free-form details are matched through the same extractor. A high result skips further questions.
+Follow-ups ask about an authority claim, a money request or secrecy, up to three questions. A delivery mention without another risk signal contributes zero points and prompts one question about an extra fee. A reported release-fee demand adds payment and parcel evidence. Known threats and credential requests still apply. A confirmed signal records the actual answer and question. Spoken free-form details use the same extractor. A high result skips further questions. The verdict and family summary draw their explanations from the matched signals.
 
 When patterns overlap, a multi-signal digital-arrest pattern and a supported family emergency take precedence over general labels. Other overlaps use the order in `score.ts`. The engine has a finite vocabulary and limited understanding of negation or context.
 
@@ -54,4 +56,6 @@ The browser speaker defaults to rate 0.9 and switches to 0.75 on request. A futu
 
 The reducer has no network, clock or storage side effects. The UI creates a draft after the offer is accepted and opens a number-specific WhatsApp link only after separate confirmation. If browser popup handling prevents the new tab, the same approved draft is available from a visible link. The local record means “approved draft.” It contains a timestamp, concern level, pattern and a fixed-language paraphrase. A sample-origin draft is labelled. No audio or raw session history enters this log.
 
-Home and reload end the in-memory conversation. The only persisted app data keys are `ruko.contact.v1` and `ruko.alerts.v1`. The service worker caches same-origin application assets, including the two bundled open-licensed fonts. Browser speech service, WhatsApp, telephone dialler and the government website are outside the app.
+The member directory uses IndexedDB database `ruko.family`, store `members`, with stable IDs and a unique index on canonical mobile numbers. A valid legacy `ruko.contact.v1` is retired after its migration commits. Edit and delete transactions compare the original record against the current one to detect stale forms. A voice selection resolves against the list the elder heard. Confirmation checks the latest directory before opening the approved destination. A changed or removed record triggers a fresh selection or confirmation. Draft history under `ruko.alerts.v1` retains its recorded recipient name even if the contact is later edited or removed. Old history entries remain readable.
+
+Home and reload end the in-memory conversation. The service worker caches same-origin application assets, including the bundled fonts. Speech providers, WhatsApp, the dialler and the government portal operate outside the app.

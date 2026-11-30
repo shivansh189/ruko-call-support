@@ -6,22 +6,21 @@ Run `npm test`, `npm run eval` and `npm run build`. Install Chromium with `npx p
 
 ## Script evaluation
 
-The corpus contains 40 authored descriptions in Hindi, Roman Hinglish and English. Labels cover 25 scams and 15 benign calls. The fixed development split contains 17 scam and 11 benign cases. The held-out split contains eight scam and four benign cases. IDs and labels are in `eval/scripts.json`.
+The original corpus contains 40 authored descriptions in Hindi, Roman Hinglish and English. Labels cover 25 scams and 15 benign calls. The original development split contains 17 scam and 11 benign cases. Eight scams and four benign cases formed the original holdout. IDs and labels are in `eval/scripts.json`.
 
-The evaluation scores the **first transcript** before clarification. A medium or high concern level is a positive prediction. No samples are removed and no random split is generated at runtime. The initial weights followed the build brief, with its utility/OTP contradictions resolved against the specified acceptance cases. The held-out results were not used to tune the cues or thresholds. The inputs and labels were authored for this project. A held-out script is not an independently collected phone call.
+The evaluation scores the **first transcript** before clarification. Medium and high concern count as positive predictions. No examples are removed. The two original holdout errors informed the parcel change, so those 12 examples now serve as regression checks. Eighteen additional delivery descriptions and their labels were frozen in commit `e490aee` before the updated rules were implemented. These scripts were written for the project.
 
 | Split | True positive | False positive | False negative | True negative | Precision | Recall | F1 |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
 | Development, 28 | 17 | 0 | 0 | 11 | 1.000 | 1.000 | 1.000 |
-| Held out, 12 | 7 | 1 | 1 | 3 | 0.875 | 0.875 | 0.875 |
+| Original holdout, now regression, 12 | 8 | 0 | 0 | 4 | 1.000 | 1.000 | 1.000 |
+| Frozen delivery check, 18 | 7 | 0 | 2 | 9 | 1.000 | 0.778 | 0.875 |
 
 Precision = TP/(TP+FP). Recall = TP/(TP+FN). F1 is their harmonic mean. These are the results printed by `npm run eval`.
 
-**Every held-out false negative:** R35, “पैकेट छुड़ाने के लिए शुल्क चुकाने को कहा।” The caller asked for a fee to release a package. The phrasing did not match a listed parcel or payment cue and received LOW.
+**Two misses on the frozen delivery set.** P07 described a stuck shipment and a small handling payment through a QR code. The first transcript received LOW. P15 used the Hindi idiom “जेब गरम करूँ” for an informal payment to obtain a box. This also received LOW. There were zero false positives on the nine ordinary deliveries.
 
-**Every held-out false positive:** R37, “The courier rang the bell about my parcel and asked where to leave it.” The word “parcel” triggered the parcel signal and MEDIUM even though the delivery was ordinary.
-
-These figures measure written-script classification on twelve examples. They do not establish field accuracy, speech-recognition accuracy, financial loss prevented or usability across older adults.
+**Historical comparison.** On the original 12-script holdout, the previous release recorded 7 TP, 1 FP, 1 FN and 3 TN. The revised engine recognises the previously missed release-fee request in R35 and gives the ordinary courier in R37 low concern. Scores on these reviewed cases are regression evidence. None of these datasets measures real-world call accuracy, speech-recognition accuracy, financial loss prevented or usability across older adults.
 
 ## Browser acceptance
 
@@ -40,9 +39,13 @@ These figures measure written-script classification on twelve examples. They do 
 
 The browser suite also covers English UI and speech locale, the prepayment amount boost, read-back confirmation, a distinct family send confirmation, a number-specific encoded WhatsApp link, keeping an OTP value out of storage, and no overlapping mock speech and recognition. The suite intercepts the final external WhatsApp navigation. No message is sent by these tests.
 
-## Physical Android check
+## Family directory and spoken-reason checks
+
+Chrome automation migrates an existing contact, edits it, adds another member, rejects a duplicate number and reloads the directory offline. It chooses the second person by voice, changes their number in another tab before approval and verifies that no WhatsApp link opens until the new destination is reviewed. It also covers stale edits, removal cancellation, confirmed removal and historical recipient names. Spoken OTP reasons are unit tested; the browser suite verifies the spoken parcel-fee explanation and the single-question ordinary delivery path.
 
 The choice-input regression suite delivers simulated spoken answers to the recognition adapter for read-back, triage, family consent and decline. It also covers the next choice after a typed story, samples with microphone permission, and recovery from a microphone fault while the options stay visible. These are browser automation checks. The physical-device observation below covers the initial spoken verdict.
+
+## Physical Android check
 
 On 30 November 2026, the user opened the deployed app in Android Chrome, spoke the requested Hindi bank-OTP description and confirmed hearing the reply aloud. They reported:
 
