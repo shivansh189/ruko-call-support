@@ -20,5 +20,7 @@
 | Ruko speaks a reason for a warning and asks about extra fees on neutral delivery calls. | `src/ui/lines.ts`, parcel signal rules and browser suite | Deterministic explanations. Unknown wording can still produce a low-concern result. |
 | The deployed app and local engine require no model API key. | Production URL, package scripts and `src/engine/` | Real. No live call interception, recording, blocking, LLM risk verdict, bank integration or human review service. |
 | A 90-second demonstration can be recorded using the script. | DEMO_SCRIPT.md | Script delivered. No video or user study has been produced. |
+| Wispr Flow can supply text to Ruko’s dictation fields using its installed client. | [Wispr’s description of supported text entry](https://wisprflow.ai/), Home dictation entry, browser suite | Ordinary text-field compatibility. Chrome automation inserts text at the cursor. Physical Wispr dictation and its transcription accuracy have not been tested here. |
+| A person can review one dictated account, correct the five fields, and copy or hear the corrected 1930 statement. | `src/flow/report.ts`, `src/ui/ReportEditor.tsx`, `src/ui/lines.ts` | Local, explicit-heading parsing with free narration. Clipboard copying is user-initiated. Filing happens through the official channels. |
 
 The proposed national loss figures, city totals and senior-citizen trends were omitted. The synthetic evaluations do not establish those figures, the number of people protected, losses avoided or time-to-freeze outcomes.

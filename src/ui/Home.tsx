@@ -6,6 +6,7 @@ import {
   CircleDollarSign,
   CirclePlay,
   HandCoins,
+  Keyboard,
   Headphones,
   Landmark,
   MessageCircle,
@@ -56,7 +57,7 @@ export function Home({
   family,
 }: {
   t: Copy
-  start: (mode: Mode) => void
+  start: (mode: Mode, dictation?: boolean) => void
   sample: (story: string) => void
   family: () => void
 }) {
@@ -76,6 +77,10 @@ export function Home({
             <Mic />
             {t.speak}
             <ArrowRight className="tail" />
+          </button>
+          <button className="hero-dictation" onClick={() => start('call', true)}>
+            <Keyboard />
+            {t.startDictation}
           </button>
         </div>
         <PhoneArt />

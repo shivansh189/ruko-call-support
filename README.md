@@ -10,6 +10,14 @@ Ruko helps an older adult describe a suspicious call in Hindi, Hinglish or Engli
 2. To try it silently, expand **नमूना कॉल आज़माएँ** and choose **पुलिस की धमकी**. Open **ऐसा क्यों?** to see the matched cues, weights, override and question count. The six sample transcripts are **mocked**. They go through the same engine as speech.
 3. From Home choose **पैसे चले गए** to prepare a 1930 statement. To explore without sharing personal details, choose the sample with the same name and tap through its five example answers. **पता नहीं** is valid for every field.
 
+## Try it with Wispr Flow
+
+1. Open **लिखें या बोलकर लिखें** (**Type or dictate** in English). With the answer box focused, activate Wispr Flow on your device or use your keyboard’s dictation control. Try **“Bank se phone aaya, OTP maang rahe hain.”** Read the text and submit it. The next question accepts dictation or a tap. **Switch to Ruko voice** starts the regular spoken conversation.
+2. To prepare a report, choose **Describe the loss in one go**. Dictate what happened and select **Review statement**. Plain narration stays in your own words. To fill fields from a reusable Wispr snippet, open **Use a dictation template** and copy its five headings into your snippet library. Put one heading and value on each line. A submitted loss description such as **“I already sent money”** also opens this editor with your words filled in.
+3. Review the five fields and the narrative. You can leave gaps, keep an approximate amount, or correct a transaction ID. After **Use this statement**, choose **Read statement aloud**, **Copy statement**, or **Call 1930**. **Edit statement** reopens the card. Copying places the text on the device clipboard.
+
+The original brief asks for browser recognition and keyboard dictation. It names neither Wispr Flow nor OpenAI Whisper. Wispr describes system-wide dictation and a personal snippet library. Ruko accepts text from the installed app through ordinary editable fields. Ruko runs the assessment locally. [Wispr Flow](https://wisprflow.ai/) · [Wispr dictation and snippets](https://wisprflow.ai/developers)
+
 ## Why a voice-first flow
 
 When a caller claims to be an official and demands payment, an older adult may need a short answer before they have time to type or explain everything to family. Ruko asks about the caller after the interaction. A reported loss has its own entry point so someone can reach the helpline without completing a risk assessment. The Indian Cyber Crime Coordination Centre identifies 1930 and the national portal as reporting channels for financial cyber fraud. [I4C reporting guidance](https://i4c.mha.gov.in/ncrp.aspx)
@@ -30,7 +38,7 @@ When a choice appears, wait for the listening indicator and say your answer, or 
 
 Ruko uses no accounts, analytics, audio recorder or transcript API. Live answers and the reporting card are held in session memory and clear on Home or reload. The family directory stays in this browser’s IndexedDB. Explicitly approved drafts stay in local storage, including the recipient’s name for new entries. The family message uses a paraphrase of a detected cue and omits raw session details and OTP values. Anyone sharing that browser profile can see the directory and approved drafts.
 
-The browser or operating system may process speech through its own service. WhatsApp receives the approved message and destination when opened. Vercel serves the app and may maintain ordinary hosting logs. Installed voices, microphone permissions and browser support vary. The samples simulate input. Automated tests also simulate speech-provider events and intercept the WhatsApp handoff.
+The browser, operating system or chosen dictation app may process speech through its own service. WhatsApp receives the approved message and destination when opened. Vercel serves the app and may maintain ordinary hosting logs. Installed voices, microphone permissions and browser support vary. The samples simulate input. Automated tests insert text into the real fields, simulate browser speech events and intercept the WhatsApp handoff.
 
 A low-concern result still advises caution. Ruko cannot verify who called, listen to another call, block a number, recover funds or confirm WhatsApp delivery. The public statistics in the original brief have been omitted pending source verification.
 

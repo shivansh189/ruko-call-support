@@ -12,6 +12,7 @@ import {
   LockKeyhole,
   Mic,
   Pause,
+  PencilLine,
   Phone,
   Play,
   RotateCcw,
@@ -34,11 +35,12 @@ import {
 } from '../flow/machine'
 import { logDraft, whatsappLink } from '../family/storage'
 import { readMembers } from '../family/directory'
-import { detailValues, familyMessage, lineFor, verdictLine } from './lines'
+import { reportFields, familyMessage, lineFor, verdictLine } from './lines'
 import { useVoice } from '../voice/useVoice'
 import { Home } from './Home'
 import { Family } from './Family'
 import { Why, Dialog } from './Why'
+import { ReportEditor, ReportActions } from './ReportEditor'
 
 export default function App() {
   const [lang, setLang] = useState<'hi-IN' | 'en-IN'>('hi-IN'),
@@ -55,12 +57,14 @@ export default function App() {
   const draftTime = useRef(new Date())
   const [directoryFailed, setDirectoryFailed] = useState(false)
   const focusRef = useRef<HTMLHeadingElement>(null)
+  const answerRef = useRef<HTMLTextAreaElement>(null)
   const line =
     directoryFailed && s.outcome === 'noContact' ? t.directoryUnavailable : lineFor(s, t, lang)
   const inputStage = expectsAnswer(s)
   const isVerdict =
     !!s.verdict && ['VERDICT', 'FAMILY_OFFER', 'FAMILY_PICK', 'FAMILY_CONFIRM'].includes(s.stage)
   const isReport = s.mode === 'loss' && s.stage === 'DONE'
+  const rows = isReport ? reportFields(s, t, lang) : []
   async function dispatch(e: Event) {
     const old = current.current
     if (
@@ -111,7 +115,17 @@ export default function App() {
       setWhy(false)
       setOptions(false)
     }
-    if (e.type === 'ANSWER' || e.type === 'HOME' || e.type === 'SAMPLE' || e.type === 'RESTART')
+    if (
+      [
+        'ANSWER',
+        'HOME',
+        'SAMPLE',
+        'RESTART',
+        'START_REPORT',
+        'SAVE_REPORT',
+        'PICK_MEMBER',
+      ].includes(e.type)
+    )
       setTyped('')
     current.current = next
     setSession(next)
@@ -146,9 +160,14 @@ export default function App() {
     document.documentElement.lang = lang
   }, [lang])
   useEffect(() => {
+    if (s.stage === 'REPORT_EDIT') return
+    if (s.dictation && answerRef.current) {
+      answerRef.current.focus()
+      return
+    }
     focusRef.current?.focus({ preventScroll: true })
     window.scrollTo(0, 0)
-  }, [s.stage, family])
+  }, [s.stage, s.dictation, s.details.length, s.answered.length, family])
   const say = (text: string) => dispatch({ type: 'ANSWER', text })
   const answerButton = (text: string, cls = 'secondary') => (
     <button key={text} className={cls} onClick={() => say(text)}>
@@ -183,7 +202,7 @@ export default function App() {
                 ? t.before
                 : t.brandDesc
   const choice = s.pending !== null || s.stage === 'ASK' || s.stage === 'FAMILY_OFFER'
-  const start = (mode: Mode) => dispatch({ type: 'START', mode })
+  const start = (mode: Mode, dictation = false) => dispatch({ type: 'START', mode, dictation })
   return (
     <div className="app-shell">
       <header>
@@ -240,13 +259,15 @@ export default function App() {
                 {t.sample}
               </span>
             )}
-            <button
-              className="icon-button"
-              aria-label={t.controls}
-              onClick={() => setOptions(true)}
-            >
-              <AudioLines />
-            </button>
+            {!s.dictation && s.stage !== 'REPORT_EDIT' && (
+              <button
+                className="icon-button"
+                aria-label={t.controls}
+                onClick={() => setOptions(true)}
+              >
+                <AudioLines />
+              </button>
+            )}
           </div>
           <section className="surface conversation">
             <div className="flow-label">
@@ -257,21 +278,36 @@ export default function App() {
                 {heading}
               </h1>
             </div>
-            {s.stage === 'TRIAGE' ? (
+            {s.stage === 'REPORT_EDIT' ? (
+              <ReportEditor
+                s={s}
+                t={t}
+                cancel={() => dispatch({ type: 'CANCEL_REPORT' })}
+                save={(details, note) => dispatch({ type: 'SAVE_REPORT', details, note })}
+              />
+            ) : s.stage === 'TRIAGE' ? (
               <p>{t.triaging}</p>
             ) : (
               <>
                 {isReport ? (
                   <>
                     <p className="report-lead">{t.readout}</p>
-                    <dl className="report">
-                      {detailValues(s, t, lang).map((v, i) => (
-                        <div key={i}>
-                          <dt>{t.fields[i]}</dt>
-                          <dd>{v}</dd>
-                        </div>
-                      ))}
-                    </dl>
+                    {s.reportNote && (
+                      <div className="report-note">
+                        <h2>{t.noteLabel}</h2>
+                        <p>{s.reportNote}</p>
+                      </div>
+                    )}
+                    {rows.length > 0 && (
+                      <dl className="report">
+                        {rows.map(({ label, value }) => (
+                          <div key={label}>
+                            <dt>{label}</dt>
+                            <dd>{value}</dd>
+                          </div>
+                        ))}
+                      </dl>
+                    )}
                     <p className="explain">{t.unfiled}</p>
                     {callLink('primary')}
                     <a
@@ -283,6 +319,13 @@ export default function App() {
                       {t.portal}
                       <ArrowRight />
                     </a>
+                    <ReportActions
+                      key={lang}
+                      s={s}
+                      t={t}
+                      lang={lang}
+                      edit={() => dispatch({ type: 'EDIT_REPORT' })}
+                    />
                   </>
                 ) : (
                   <>
@@ -311,7 +354,9 @@ export default function App() {
                         {t.question} {s.answered.length + 1}/3
                       </span>
                     )}
-                    <p className="question-line">{line}</p>
+                    <p className="question-line" id="current-question">
+                      {line}
+                    </p>
                     {s.stage === 'FAMILY_CONFIRM' && (
                       <>
                         <p className="recipient-address">
@@ -376,7 +421,7 @@ export default function App() {
                             {answerButton(t.unknown)}
                           </div>
                         )}
-                        {s.keyboard || (s.sample && s.stage === 'LISTEN') ? (
+                        {s.dictation || s.keyboard || (s.sample && s.stage === 'LISTEN') ? (
                           <form
                             className="answer-form"
                             onSubmit={(e) => {
@@ -385,8 +430,15 @@ export default function App() {
                             }}
                           >
                             <label>
-                              {t.textMode}
+                              {s.dictation ? t.keyboardLabel : t.textMode}
                               <textarea
+                                ref={answerRef}
+                                aria-describedby={
+                                  s.dictation
+                                    ? 'current-question dictation-hint'
+                                    : 'current-question'
+                                }
+                                autoComplete="off"
                                 value={typed}
                                 rows={2}
                                 maxLength={1600}
@@ -394,6 +446,11 @@ export default function App() {
                                 onChange={(e) => setTyped(e.target.value)}
                               />
                             </label>
+                            {s.dictation && (
+                              <p className="input-hint" id="dictation-hint">
+                                {t.dictationHint}
+                              </p>
+                            )}
                             <button className="primary" disabled={!typed.trim()}>
                               {t.submit}
                               <ArrowRight />
@@ -406,44 +463,56 @@ export default function App() {
                           </p>
                         )}
                         <div className="response-tools">
-                          {voice.status === 'listening' ? (
-                            <span className="listening" role="status">
-                              <AudioLines />
-                              {choice
-                                ? t.listenChoice
-                                : s.stage === 'FAMILY_CONFIRM'
-                                  ? t.listenSend
-                                  : s.stage === 'FAMILY_PICK'
-                                    ? t.listenMember
-                                    : t.listen}
-                            </span>
+                          {s.dictation ? (
+                            <button
+                              className="text-action"
+                              onClick={() => dispatch({ type: 'USE_VOICE' })}
+                            >
+                              <Mic />
+                              {t.useVoice}
+                            </button>
                           ) : (
                             <>
-                              {voice.status === 'starting' && (
-                                <span role="status">{t.micStarting}</span>
+                              {voice.status === 'listening' ? (
+                                <span className="listening" role="status">
+                                  <AudioLines />
+                                  {choice
+                                    ? t.listenChoice
+                                    : s.stage === 'FAMILY_CONFIRM'
+                                      ? t.listenSend
+                                      : s.stage === 'FAMILY_PICK'
+                                        ? t.listenMember
+                                        : t.listen}
+                                </span>
+                              ) : (
+                                <>
+                                  {voice.status === 'starting' && (
+                                    <span role="status">{t.micStarting}</span>
+                                  )}
+                                  {(s.keyboard ||
+                                    hasAnswerButtons(s) ||
+                                    voice.status === 'tap' ||
+                                    voice.status === 'starting') && (
+                                    <button
+                                      className={voice.status === 'tap' ? 'primary' : 'text-action'}
+                                      onClick={voice.startMic}
+                                    >
+                                      <Mic />
+                                      {t.manual}
+                                    </button>
+                                  )}
+                                </>
                               )}
-                              {(s.keyboard ||
-                                hasAnswerButtons(s) ||
-                                voice.status === 'tap' ||
-                                voice.status === 'starting') && (
+                              {!s.keyboard && !s.sample && (
                                 <button
-                                  className={voice.status === 'tap' ? 'primary' : 'text-action'}
-                                  onClick={voice.startMic}
+                                  className="text-action"
+                                  onClick={() => dispatch({ type: 'KEYBOARD' })}
                                 >
-                                  <Mic />
-                                  {t.manual}
+                                  <Keyboard />
+                                  {t.useText}
                                 </button>
                               )}
                             </>
-                          )}
-                          {!s.keyboard && !s.sample && (
-                            <button
-                              className="text-action"
-                              onClick={() => dispatch({ type: 'KEYBOARD' })}
-                            >
-                              <Keyboard />
-                              {t.useText}
-                            </button>
                           )}
                         </div>
                       </>
@@ -464,6 +533,21 @@ export default function App() {
                           {t.retryMic}
                         </button>
                       </div>
+                    )}
+                    {((s.mode === 'loss' &&
+                      ['GOLDEN_HOUR', 'MONEY_SENT', 'ERROR'].includes(s.stage)) ||
+                      (s.dictation && s.stage === 'LISTEN')) && (
+                      <button
+                        className="text-action"
+                        onClick={() =>
+                          s.stage === 'LISTEN'
+                            ? dispatch({ type: 'START_REPORT', text: typed })
+                            : dispatch({ type: 'EDIT_REPORT' })
+                        }
+                      >
+                        <PencilLine />
+                        {t.oneStatement}
+                      </button>
                     )}
                     {s.stage === 'DONE' && (
                       <>
@@ -504,11 +588,15 @@ export default function App() {
             )}
           </section>
           {isReport && (
-            <button className="back-link" onClick={() => dispatch({ type: 'REPEAT' })}>
-              <Volume2 />
-              {t.again}
+            <button
+              className="back-link"
+              onClick={() => (s.paused ? dispatch({ type: 'REPEAT' }) : voice.toggleReport())}
+            >
+              {voice.status === 'speaking' ? <Pause /> : <Volume2 />}
+              {voice.status === 'speaking' ? t.stop : t.readStatement}
             </button>
           )}
+          {isReport && voice.silent && <p role="status">{t.noVoice}</p>}
         </main>
       )}
       <footer>

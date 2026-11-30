@@ -15,7 +15,7 @@ export function detailValues(s: Session, t: Copy, lang: string): string[] {
   return t.fields.map((_, i) => {
     const value = s.details[i]
     if (!value) return t.unknown
-    const amount = i === 0 ? reportAmount(value) : null
+    const amount = i === 0 && !s.reportReviewed ? reportAmount(value) : null
     return amount === null ? value : '₹' + amount.toLocaleString(lang)
   })
 }
@@ -28,6 +28,19 @@ export function verdictLine(s: Session, t: Copy): string {
   return v.type === 'DIGITAL_ARREST'
     ? t.arrestBody
     : t.reasonHigh.replace('{pattern}', () => t.patterns[v.type]).replace('{reason}', () => reason)
+}
+export function reportFields(s: Session, t: Copy, lang: string) {
+  return detailValues(s, t, lang).flatMap((value, i) =>
+    s.reportNote && !s.details[i] ? [] : [{ label: t.fields[i], value }],
+  )
+}
+export function reportText(s: Session, t: Copy, lang: string): string {
+  return [
+    ...(s.sample ? [t.sample] : []),
+    t.readout,
+    ...(s.reportNote ? [t.noteLabel + ': ' + s.reportNote] : []),
+    ...reportFields(s, t, lang).map(({ label, value }) => label + ': ' + value),
+  ].join('\n')
 }
 export function lineFor(s: Session, t: Copy, lang: string): string {
   if (s.callCard) return t.helplineText
@@ -62,11 +75,7 @@ export function lineFor(s: Session, t: Copy, lang: string): string {
     case 'GOLDEN_HOUR':
       return t.prompts[s.details.length]
     case 'DONE':
-      if (s.mode === 'loss')
-        return [
-          t.readout,
-          ...detailValues(s, t, lang).map((value, i) => t.fields[i] + ' ' + value),
-        ].join(lang.startsWith('hi') ? '। ' : '. ')
+      if (s.mode === 'loss') return reportText(s, t, lang)
       return s.outcome === 'draft' ? t.draft : s.outcome === 'noContact' ? t.noContact : t.done
     default:
       return ''

@@ -12,3 +12,7 @@ Before recording, open the deployed app in Chrome. For the family scene, add two
 | 78–90 s | Hold on the card, then show the delivery evaluation in EVAL.md. | “We tested eighteen written delivery examples. Ruko flagged seven of nine scams and none of the nine ordinary deliveries. It still missed two scams.” |
 
 If the microphone is unavailable during recording, use the clearly labelled bank-OTP sample and describe it as a mocked input. Record the actual screen. Present this document as a script until a video has been recorded.
+
+## Alternative 30-second Wispr Flow segment
+
+Switch Ruko to English and choose **Type or dictate**. Activate an installed Wispr Flow client in the focused field and dictate **“I already sent money. The caller said my parcel was stuck.”** Pause on the inserted words, then tap **Use this answer**. Ruko carries the description into the 1930 editor. Tap **Review statement**, enter a fictional amount and the reference **0007-A**, then use the statement. Point out the leading zeroes, tap **Edit statement** to correct a digit, and choose **Read statement aloud**. If demonstrating with a keyboard, identify it as keyboard input.

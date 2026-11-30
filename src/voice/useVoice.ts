@@ -27,6 +27,7 @@ export function useVoice(
   const handler = useRef(dispatch)
   handler.current = dispatch
   const manualStart = useRef<(() => void) | null>(null)
+  const reportPlayback = useRef<((stopReading: boolean) => void) | null>(null)
   const sampleMicEnabled = useRef(false)
 
   useEffect(() => {
@@ -38,7 +39,7 @@ export function useVoice(
     setSilent(false)
     setChoiceFault(null)
     if (!s.sample) sampleMicEnabled.current = false
-    if (suspended || s.paused || s.stage === 'HOME') {
+    if (suspended || s.paused || s.stage === 'HOME' || s.stage === 'REPORT_EDIT') {
       setAnnouncement('')
       return
     }
@@ -84,14 +85,14 @@ export function useVoice(
       )
     }
 
-    if (input) manualStart.current = () => startMic(true)
+    if (input && !s.dictation) manualStart.current = () => startMic(true)
     async function afterPrompt() {
       if (!alive || attempted) return
       if (automatic) {
         send({ type: 'NEXT' })
         return
       }
-      if (!input || s.keyboard) {
+      if (!input || s.keyboard || s.dictation) {
         setStatus('idle')
         return
       }
@@ -120,9 +121,9 @@ export function useVoice(
 
     const greetingJustFinished =
       !s.pending && !s.retries && s.stage === 'LISTEN' && !s.revision && !s.callCard
-    if ((s.sample && !s.revision) || greetingJustFinished) {
-      void afterPrompt()
-    } else if (line) {
+    function speak() {
+      stop()
+      setSilent(false)
       setStatus('speaking')
       stop = selectSpeaker().say(
         spoken,
@@ -134,9 +135,23 @@ export function useVoice(
         },
       )
     }
+    if (s.stage === 'DONE' && s.mode === 'loss' && !s.callCard) {
+      reportPlayback.current = (stopReading) => {
+        if (stopReading) {
+          stop()
+          setStatus('idle')
+        } else speak()
+      }
+    }
+    if (s.dictation) {
+      void afterPrompt()
+    } else if ((s.sample && !s.revision) || greetingJustFinished) {
+      void afterPrompt()
+    } else if (line) speak()
     return () => {
       alive = false
       manualStart.current = null
+      reportPlayback.current = null
       stop()
     }
   }, [s, lang, line, retryLine, suspended])
@@ -148,5 +163,6 @@ export function useVoice(
     choiceFault,
     announcement,
     startMic: () => manualStart.current?.(),
+    toggleReport: () => reportPlayback.current?.(status === 'speaking'),
   }
 }

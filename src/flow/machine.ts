@@ -18,6 +18,7 @@ export type Stage =
   | 'FAMILY_CONFIRM'
   | 'MONEY_SENT'
   | 'GOLDEN_HOUR'
+  | 'REPORT_EDIT'
   | 'DONE'
   | 'ERROR'
 export type Fault =
@@ -32,6 +33,9 @@ export interface Session {
   answered: Question[]
   verdict: Verdict | null
   details: string[]
+  reportNote: string
+  reportReviewed: boolean
+  dictation: boolean
   retries: number
   keyboard: boolean
   pending: string | null
@@ -57,6 +61,9 @@ export const fresh = (): Session => ({
   answered: [],
   verdict: null,
   details: [],
+  reportNote: '',
+  reportReviewed: false,
+  dictation: false,
   retries: 0,
   keyboard: false,
   pending: null,
@@ -74,7 +81,12 @@ export const fresh = (): Session => ({
   amount: null,
 })
 export type Event =
-  | { type: 'START'; mode: Mode }
+  | { type: 'START'; mode: Mode; dictation?: boolean }
+  | { type: 'START_REPORT'; text: string }
+  | { type: 'EDIT_REPORT' }
+  | { type: 'CANCEL_REPORT' }
+  | { type: 'SAVE_REPORT'; details: string[]; note: string }
+  | { type: 'USE_VOICE' }
   | { type: 'NEXT' }
   | { type: 'ANSWER'; text: string; confidence?: number; members?: Member[] }
   | { type: 'PICK_MEMBER'; id: string; members?: Member[] }
@@ -141,10 +153,22 @@ function chooseMember(s: Session, shown: Member | undefined | null, latest: Memb
       }
     : familyRoute(s, latest, true)
 }
+function startLoss(s: Session, text: string): Session {
+  return {
+    ...fresh(),
+    mode: 'loss',
+    stage: s.dictation ? 'REPORT_EDIT' : 'MONEY_SENT',
+    resume: 'GOLDEN_HOUR',
+    reportNote: s.dictation ? text : '',
+    dictation: s.dictation,
+    sample: s.sample,
+    slow: s.slow,
+  }
+}
 function answer(s: Session, text: string, members: Member[]): Session {
   const n = normalise(text)
   if (s.stage !== 'GOLDEN_HOUR' && s.stage !== 'MONEY_SENT' && moneyAlreadySent(text))
-    return { ...fresh(), stage: 'MONEY_SENT', mode: 'loss', sample: s.sample, slow: s.slow }
+    return startLoss(s, text)
   if (s.stage === 'LISTEN' && hasPhrase(n, 'before payment') && s.mode !== 'before')
     return { ...s, mode: 'before', stage: 'GREET' }
   switch (s.stage) {
@@ -204,7 +228,35 @@ export function step(s: Session, e: Event): Session {
     case 'HOME':
       return fresh()
     case 'START':
-      return { ...fresh(), mode: e.mode, stage: e.mode === 'loss' ? 'MONEY_SENT' : 'GREET' }
+      return {
+        ...fresh(),
+        mode: e.mode,
+        dictation: !!e.dictation,
+        stage: e.mode === 'loss' ? 'MONEY_SENT' : e.dictation ? 'LISTEN' : 'GREET',
+      }
+    case 'USE_VOICE':
+      return { ...s, dictation: false, keyboard: false, paused: false, retries: 0 }
+    case 'START_REPORT':
+      return s.dictation && s.stage === 'LISTEN' ? startLoss(s, e.text.trim()) : s
+    case 'EDIT_REPORT':
+      if (s.mode !== 'loss' || !['MONEY_SENT', 'GOLDEN_HOUR', 'DONE', 'ERROR'].includes(s.stage))
+        return s
+      return { ...s, stage: 'REPORT_EDIT', resume: s.stage === 'ERROR' ? s.resume : s.stage }
+    case 'CANCEL_REPORT':
+      return s.stage === 'REPORT_EDIT' ? { ...s, stage: s.resume } : s
+    case 'SAVE_REPORT':
+      if (s.stage !== 'REPORT_EDIT' || e.details.length !== 5) return s
+      return {
+        ...s,
+        stage: 'DONE',
+        details: e.details.map((value) => value.trim()),
+        reportNote: e.note.trim(),
+        reportReviewed: true,
+        pending: null,
+        paused: false,
+        retries: 0,
+        fault: null,
+      }
     case 'SAMPLE':
       return answer({ ...fresh(), stage: 'LISTEN', sample: true }, e.text, [])
     case 'PICK_MEMBER':
@@ -270,7 +322,12 @@ export function step(s: Session, e: Event): Session {
     case 'SLOW':
       return { ...s, slow: true, paused: false, revision: s.revision + 1 }
     case 'RESTART':
-      return { ...fresh(), stage: 'GREET', slow: s.slow }
+      return {
+        ...fresh(),
+        stage: s.dictation ? 'LISTEN' : 'GREET',
+        dictation: s.dictation,
+        slow: s.slow,
+      }
     case 'ANSWER': {
       const n = normalise(e.text)
       // Some mobile recognizers return zero for a final one-word choice. Read it

@@ -52,6 +52,14 @@ Confidence below 0.60 triggers a retry. An exact displayed choice with a zero-co
 
 The browser speaker defaults to rate 0.9 and switches to 0.75 on request. A future provider can implement the `Speaker` interface and register its name with `selectSpeaker`; `VITE_SPEAKER_ADAPTER` selects among registered adapters. Only the browser adapter ships.
 
+## External dictation and the 1930 statement
+
+A person who starts **Type or dictate** selects a session-wide input mode. Ruko focuses a native text box and waits for submission. It advances the same triage and consent states without starting recognition or playing prompts. Switching to Ruko voice restores spoken turns. The regular voice flow also retains its one-answer keyboard fallback.
+
+The single-statement editor holds drafts in component state. `src/flow/report.ts` recognises an explicit Hindi or English field heading at the start of a line. Other lines remain in the narrative. Conflicting values remain available in the note for correction. Review uses ordinary text fields so leading zeroes, mixed-script values, ranges and case survive. Saving commits all five reviewed fields and the note together. Cancelling returns to the previous guided question or completed card.
+
+The clipboard and read-aloud actions share `reportText`. Clipboard denial exposes a selected text box for manual copying. Going home or reloading clears the in-app statement. A copy the person placed on their device clipboard is managed by that device. Ruko contains no Wispr or Whisper audio SDK.
+
 ## Storage and consent
 
 The reducer has no network, clock or storage side effects. The UI creates a draft after the offer is accepted and opens a number-specific WhatsApp link only after separate confirmation. If browser popup handling prevents the new tab, the same approved draft is available from a visible link. The local record means “approved draft.” It contains a timestamp, concern level, pattern and a fixed-language paraphrase. A sample-origin draft is labelled. No audio or raw session history enters this log.

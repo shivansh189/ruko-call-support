@@ -49,6 +49,15 @@ try {
     window.__opened = []
     window.__busy = false
     window.__overlap = false
+    window.__micStarts = 0
+    // Keep the user's system clipboard untouched in both local and deployed checks.
+    if (navigator.clipboard)
+      Object.defineProperty(navigator.clipboard, 'writeText', {
+        configurable: true,
+        value: async (value) => {
+          window.__copied = value
+        },
+      })
     class S {
       constructor(text) {
         this.text = text
@@ -67,7 +76,7 @@ try {
               window.__busy = false
               u.onend?.()
             }
-          }, 12)
+          }, window.__speechDelay ?? 12)
         },
         cancel: () => {
           window.__busy = false
@@ -78,6 +87,7 @@ try {
     })
     class R {
       start() {
+        window.__micStarts++
         window.__rec = this
         if (window.__busy) window.__overlap = true
         this.onstart?.()
@@ -411,6 +421,156 @@ try {
   console.log(
     'PASS legacy migration, directory add/edit/remove, duplicate and stale edit protection, offline reload, spoken recipient, changed destination and delivery fee triage',
   )
+  const counters = () =>
+    page.evaluate(() => [window.__micStarts, window.__spoken.length, window.__opened.length])
+  await home()
+  const initial = await counters()
+  await button(hi.startDictation).click()
+  const answer = page.getByRole('textbox', { name: hi.keyboardLabel })
+  assert.ok(await answer.evaluate((el) => el === document.activeElement))
+  await page.keyboard.insertText('बैंक से कॉल आया, OTP माँग रहे हैं।')
+  await present(button(hi.submit))
+  assert.equal(await page.locator('.risk').count(), 0)
+  await button(hi.submit).click()
+  await present(page.getByText(hi.offer, { exact: true }))
+  await page.keyboard.insertText('हाँ।')
+  await button(hi.submit).click()
+  await present(page.getByText(confirmFor('Test contact', '0001'), { exact: true }))
+  assert.deepEqual(await counters(), initial)
+  await button(hi.useVoice).click()
+  await source('no')
+  await present(page.getByText(hi.done, { exact: true }))
+  assert.equal(await page.evaluate(() => window.__opened.length), initial[2])
+  console.log(
+    'PASS Hindi dictation focus, reviewed input, no competing mic or speech, family consent and switch back to voice',
+  )
+
+  await home()
+  await button(hi.startDictation).click()
+  await button(hi.oneStatement).click()
+  const note = page.getByRole('textbox', { name: hi.noteLabel })
+  const ownWords = 'पार्सल का फ़ोन था।'
+  await note.fill(ownWords)
+  await page.getByText(hi.templateHelp, { exact: true }).click()
+  await button(hi.copyTemplate).click()
+  await present(page.getByText(hi.copiedTemplate, { exact: true }))
+  const template = hi.fields.map((field) => field + ': ').join('\n')
+  assert.equal(await page.evaluate(() => window.__copied), template)
+  await button(hi.insertHeadings).click()
+  assert.equal(await note.inputValue(), ownWords + '\n' + template)
+  await page.waitForFunction(
+    (at) => document.activeElement?.selectionStart === at,
+    ownWords.length + 1 + hi.fields[0].length + 2,
+  )
+  await page.keyboard.insertText('५,०००')
+  await button(hi.reviewStatement).click()
+  assert.equal(await page.getByLabel(hi.fields[0], { exact: true }).inputValue(), '५,०००')
+  await button(hi.finishStatement).click()
+  assert.equal(await page.locator('.report dd').first().innerText(), '५,०००')
+  await home()
+  await button(hi.changeLang).click()
+  await button(en.startDictation).click()
+  const beforeNote = await counters()
+  const narrative = 'I already sent money. They said it was a parcel fee.'
+  const original = [
+    narrative,
+    'Amount: ₹4,500–₹5,000',
+    'समय: 09:05',
+    'Method: UPI',
+    'Transaction ID: 0007-Ab',
+  ].join('\n')
+  const storageBefore = await page.evaluate(() => JSON.stringify(localStorage))
+  await page.keyboard.insertText(original)
+  await button(en.submit).click()
+  assert.equal(
+    await page.getByRole('textbox', { name: en.noteLabel, exact: true }).inputValue(),
+    original,
+  )
+  await button(en.reviewStatement).click()
+  assert.equal(await page.getByLabel(en.fields[1], { exact: true }).inputValue(), '09:05')
+  assert.equal(
+    await page.getByRole('textbox', { name: en.noteLabel, exact: true }).inputValue(),
+    narrative,
+  )
+  await shot('dictation-review-mobile')
+  await button(en.finishStatement).click()
+  assert.deepEqual(await page.locator('.report dd').allTextContents(), [
+    '₹4,500–₹5,000',
+    '09:05',
+    'UPI',
+    '0007-Ab',
+  ])
+  await button(en.editStatement).click()
+  await page.getByLabel(en.fields[0], { exact: true }).fill('₹8')
+  await button(en.cancel).click()
+  assert.equal(await page.locator('.report dd').first().innerText(), '₹4,500–₹5,000')
+  await button(en.editStatement).click()
+  await page.getByLabel(en.fields[0], { exact: true }).fill('₹4,750')
+  await page.getByLabel(en.fields[4], { exact: true }).fill('0007-aB-09')
+  await button(en.finishStatement).click()
+  assert.deepEqual(await counters(), beforeNote)
+  await button(en.copyStatement).click()
+  await present(page.getByText(en.copiedStatement, { exact: true }))
+  const copied = await page.evaluate(() => window.__copied)
+  assert.ok(
+    copied.includes('Amount: ₹4,750') &&
+      copied.includes('Transaction ID: 0007-aB-09') &&
+      copied.includes(narrative),
+  )
+  assert.ok(!copied.includes('₹4,500'))
+  await page.evaluate(() => {
+    window.__speechDelay = 5000
+  })
+  await button(en.readStatement).click()
+  await page.waitForFunction((value) => window.__spoken.at(-1) === value, copied)
+  await button(en.stop).click()
+  assert.equal(await page.evaluate(() => window.__busy), false)
+  await page.evaluate(() =>
+    Object.defineProperty(navigator.clipboard, 'writeText', {
+      configurable: true,
+      value: () => Promise.reject(new Error('Clipboard denied')),
+    }),
+  )
+  await button(en.copyStatement).click()
+  const fallback = page.getByRole('textbox', { name: en.manualCopy, exact: true })
+  assert.equal(await fallback.inputValue(), copied)
+  assert.ok(
+    await fallback.evaluate(
+      (el) => el === document.activeElement && el.selectionEnd === el.value.length,
+    ),
+  )
+  assert.equal(await page.evaluate(() => JSON.stringify(localStorage)), storageBefore)
+  await shot('dictation-report-mobile')
+  assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
+  await ctx.setOffline(true)
+  await page.reload({ waitUntil: 'domcontentloaded' })
+  await button(hi.startDictation).click()
+  await button(hi.oneStatement).click()
+  assert.equal(await page.getByLabel(hi.noteLabel, { exact: true }).inputValue(), '')
+  await page.keyboard.insertText('मेरे पैसे चले गए।')
+  await button(hi.reviewStatement).click()
+  await button(hi.finishStatement).click()
+  await present(page.getByText('मेरे पैसे चले गए।', { exact: true }))
+  await ctx.setOffline(false)
+  console.log(
+    'PASS bilingual report templates, free narration, exact corrections, cancel, clipboard and manual fallback, matching read-aloud, offline use and session clearing',
+  )
+  await home()
+  await button(hi.speak).click()
+  await source('पैसे चले गए')
+  await source('पाँच हज़ार')
+  await present(page.getByText(hi.prompts[1], { exact: true }))
+  await button(hi.oneStatement).click()
+  await page.keyboard.insertText('तरीका: UPI')
+  await button(hi.reviewStatement).click()
+  assert.equal(await page.getByLabel(hi.fields[0], { exact: true }).inputValue(), 'पाँच हज़ार')
+  await button(hi.cancel).click()
+  await present(page.getByText(hi.prompts[1], { exact: true }))
+  await source('कल')
+  await present(page.getByText(hi.prompts[2], { exact: true }))
+  assert.deepEqual(errors, [])
+  assert.equal(await page.evaluate(() => window.__overlap), false)
+  console.log('PASS partial guided report survives entering and cancelling dictation review')
   await ctx.close()
 } finally {
   await browser?.close()

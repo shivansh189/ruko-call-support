@@ -45,6 +45,10 @@ Chrome automation migrates an existing contact, edits it, adds another member, r
 
 The choice-input regression suite delivers simulated spoken answers to the recognition adapter for read-back, triage, family consent and decline. It also covers the next choice after a typed story, samples with microphone permission, and recovery from a microphone fault while the options stay visible. These are browser automation checks. The physical-device observation below covers the initial spoken verdict.
 
+## Dictation and report checks
+
+The external-dictation checks use Chrome at a phone-sized viewport. They insert text in the focused field, verify that the built-in mic and speaker stay idle, continue through family consent, and switch back to browser voice. Reporting checks cover a Hindi template, a bilingual note, leading zeroes, an uncertain amount, explicit correction and cancellation, the exact text passed to the clipboard and speaker, clipboard denial, offline editing, and clearing the note on reload. Speech events and clipboard responses are simulated. An installed Wispr Flow client has not been tested on a physical phone.
+
 ## Physical Android check
 
 On 30 November 2026, the user opened the deployed app in Android Chrome, spoke the requested Hindi bank-OTP description and confirmed hearing the reply aloud. They reported:

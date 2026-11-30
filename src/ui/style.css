@@ -231,6 +231,19 @@ nav {
 .speak-button:hover {
   background: #ffda91;
 }
+.hero-dictation {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 8px 12px;
+  color: #f4f5e9;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+.hero-dictation:focus-visible {
+  outline-color: #ffd078;
+}
 .tail {
   margin-left: auto;
 }
@@ -660,7 +673,9 @@ dialog {
   font-weight: 600;
 }
 .family-page input,
-.answer-form textarea {
+.answer-form textarea,
+.report-editor input,
+.manual-copy textarea {
   display: block;
   width: 100%;
   border: 1px solid #8a9c8e;
@@ -676,6 +691,40 @@ dialog {
 }
 .answer-form button {
   margin-top: 8px;
+}
+.input-hint,
+.report-editor > p,
+.template-help p {
+  color: var(--muted);
+}
+.report-editor label,
+.report-editor .template-help,
+.report-actions {
+  margin-top: 16px;
+}
+.template-help pre {
+  white-space: pre-wrap;
+  font: inherit;
+  padding-inline-start: 14px;
+  border-inline-start: 3px solid var(--line);
+}
+.report-note {
+  margin: 18px 0;
+  overflow-wrap: anywhere;
+}
+.report-note h2 {
+  font-size: 1em;
+}
+.report-note p {
+  white-space: pre-wrap;
+}
+.report-actions .choices,
+.report-editor .choices {
+  flex-wrap: wrap;
+}
+.report-actions .choices > *,
+.report-editor .choices > * {
+  flex: 1 1 220px;
 }
 .report {
   margin: 10px 0;
@@ -892,6 +941,12 @@ dialog::backdrop {
     min-width: 0;
     width: 100%;
     justify-content: flex-start;
+  }
+  .hero-dictation {
+    display: flex;
+    width: 100%;
+    justify-content: flex-start;
+    padding-left: 0;
   }
   .phone-art {
     position: absolute;
