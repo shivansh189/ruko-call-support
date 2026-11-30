@@ -1,5 +1,11 @@
 import { useEffect, useRef, useState } from 'react'
-import { hasAnswerButtons, type Event, type Fault, type Session } from '../flow/machine'
+import {
+  expectsAnswer,
+  hasAnswerButtons,
+  type Event,
+  type Fault,
+  type Session,
+} from '../flow/machine'
 import { browserRecognizer, listen } from './recognition'
 import { selectSpeaker } from './speech'
 
@@ -44,9 +50,7 @@ export function useVoice(
       return
     }
     const automatic = ['GREET', 'VERDICT', 'MONEY_SENT'].includes(s.stage) && !s.callCard
-    const input =
-      !s.callCard &&
-      ['LISTEN', 'ASK', 'FAMILY_OFFER', 'FAMILY_CONFIRM', 'GOLDEN_HOUR'].includes(s.stage)
+    const input = !s.callCard && expectsAnswer(s)
     const spoken = s.retries && input ? retryLine + ' ' + line : line
     setAnnouncement(spoken)
 

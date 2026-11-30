@@ -1,8 +1,17 @@
 import { expect, it } from 'vitest'
 import { fresh, step, type Session, type Event } from '../src/flow/machine'
 const next = (s: Session) => step(s, { type: 'NEXT' })
+const savedFamily = [
+  {
+    id: 'member-1',
+    createdAt: 1,
+    name: 'Test contact',
+    number: '+919000000001',
+    relation: 'Family',
+  },
+]
 const say = (s: Session, text: string, guardian = true) =>
-  step(s, { type: 'ANSWER', text, guardian })
+  step(s, { type: 'ANSWER', text, members: guardian ? savedFamily : [] })
 const listening = () => next(step(fresh(), { type: 'START', mode: 'call' }))
 const triage = (text: string) => next(say(listening(), text))
 it.each([
@@ -60,9 +69,14 @@ it('can listen again after a keyboard answer or silence fallback', () => {
 })
 it('reads back an unscored final option before acting', () => {
   const offer = next(triage('OTP'))
-  const pending = step(offer, { type: 'ANSWER', text: 'यस', confidence: 0, guardian: true })
+  const pending = step(offer, { type: 'ANSWER', text: 'यस', confidence: 0, members: savedFamily })
   expect(pending).toMatchObject({ stage: 'FAMILY_OFFER', pending: 'यस' })
-  const confirm = step(pending, { type: 'ANSWER', text: 'yes', confidence: 0, guardian: true })
+  const confirm = step(pending, {
+    type: 'ANSWER',
+    text: 'yes',
+    confidence: 0,
+    members: savedFamily,
+  })
   expect(confirm).toMatchObject({ stage: 'FAMILY_CONFIRM', outcome: 'finished', pending: null })
   expect(say(confirm, 'yes').outcome).toBe('finished')
   expect(say(confirm, 'हाँ भेज दो').outcome).toBe('draft')

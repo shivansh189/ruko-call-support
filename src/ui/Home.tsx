@@ -53,10 +53,12 @@ export function Home({
   t,
   start,
   sample,
+  family,
 }: {
   t: Copy
   start: (mode: Mode) => void
   sample: (story: string) => void
+  family: () => void
 }) {
   const [open, setOpen] = useState(false)
   const icons = [Shield, Landmark, Users, ReceiptText, MessageCircle, WalletCards]
@@ -132,6 +134,11 @@ export function Home({
           </div>
         )}
       </section>
+      <button className="home-family text-action" onClick={family}>
+        <Users />
+        {t.manageFamily}
+        <ChevronRight />
+      </button>
     </main>
   )
 }

@@ -106,7 +106,9 @@ electricity bill|बिजली बिल|बिजली का बिल|bijl
 gas bill|गैस बिल|गैस
 disconnected tonight|आज रात कट जाएगी|aaj raat kat jayegi
 call this number|इस नंबर पर कॉल करो|is number par call karo
-parcel|पार्सल
+parcel|पार्सल|पैकेट|पैकेज|कूरियर|कुरियर|डिलीवरी|package|courier|delivery|shipment
+fee|शुल्क|फीस|fees|charge|charges
+release|छुड़ाने|छुड़ाने|chhudane|chudane|releasing
 drugs found|ड्रग्स मिले|drugs mile
 fedex|फेडेक्स
 kyc|केवाईसी|के वाई सी

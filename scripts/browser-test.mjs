@@ -98,6 +98,13 @@ try {
   page.setDefaultTimeout(7000)
   const url = process.env.RUKO_TEST_URL || 'http://127.0.0.1:' + server.address().port
   await page.goto(url, { waitUntil: 'networkidle' })
+  // An installation upgraded from v1 starts with its previously saved guardian.
+  await page.evaluate(() =>
+    localStorage.setItem(
+      'ruko.contact.v1',
+      JSON.stringify({ name: 'Legacy aunt', relation: 'Aunt', number: '+919000000007' }),
+    ),
+  )
   const button = (name) => page.getByRole('button', { name, exact: true })
   const present = async (locator) => {
     await locator.first().waitFor({ state: 'visible' })
@@ -236,11 +243,17 @@ try {
   assert.equal(await page.locator('#samples button').count(), 6)
   console.log('PASS acceptance 10 · six labelled sample paths')
   await button(hi.family).click()
+  const memberRows = page.locator('.member-list li')
+  await present(memberRows.filter({ hasText: 'Legacy aunt' }))
+  assert.equal(await page.evaluate(() => localStorage.getItem('ruko.contact.v1')), null)
+  await button(hi.editMember + ' Legacy aunt').click()
   await page.getByLabel(hi.name).fill('Test contact')
   await page.getByLabel(hi.number).fill('+919000000001')
   await page.getByLabel(hi.relationship).fill('Family')
   await button(hi.save).click()
   await present(page.getByText(hi.saved, { exact: true }))
+  await page.reload()
+  await present(memberRows.filter({ hasText: 'Test contact' }))
   await home()
   await button(hi.speak).click()
   await source('OTP 123456', 0.7)
@@ -248,7 +261,9 @@ try {
   await source('जी हाँ')
   await present(page.getByText(hi.offer, { exact: true }))
   await source('यस')
-  await present(page.getByText(hi.confirm, { exact: true }))
+  const confirmFor = (name, suffix) =>
+    hi.confirm.replace('{name}', name).replace('{last4}', suffix.split('').join(' '))
+  await present(page.getByText(confirmFor('Test contact', '0001'), { exact: true }))
   await present(page.getByText(hi.listenSend, { exact: true }))
   assert.equal(await page.evaluate(() => localStorage.getItem('ruko.alerts.v1')), null)
   await source('हाँ भेज दो')
@@ -259,6 +274,7 @@ try {
   const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('ruko.alerts.v1')))
   assert.equal(saved.length, 1)
   assert.ok(!saved[0].text.includes('123456'))
+  assert.equal(saved[0].recipient, 'Test contact')
   await home()
   // Choosing the keyboard for the story must not silence the following family question.
   await button(hi.speak).click()
@@ -308,6 +324,92 @@ try {
   )
   console.log(
     'PASS spoken selections in Hindi, Hinglish and English, including after typing, in samples, and after a mic fault',
+  )
+  // Add a second person, reject a duplicate, and use the saved directory offline.
+  await button(en.family).click()
+  await button(en.addMember).click()
+  await page.getByLabel(en.name).fill('Asha')
+  await page.getByLabel(en.relationship).fill('Daughter')
+  await page.getByLabel(en.number).fill('+919000000001')
+  await button(en.save).click()
+  await present(page.getByText(en.duplicateNumber, { exact: true }))
+  await page.getByLabel(en.number).fill('+919000000002')
+  await button(en.save).click()
+  await present(memberRows.filter({ hasText: 'Asha' }))
+  assert.equal(await memberRows.count(), 2)
+  await shot('family-directory-mobile')
+  await ctx.setOffline(true)
+  await page.reload()
+  await present(memberRows.filter({ hasText: 'Asha' }))
+  assert.equal(await memberRows.count(), 2)
+  await ctx.setOffline(false)
+  await home()
+  await sample(1)
+  await source('yes')
+  await present(page.locator('.recipient-list'))
+  await source('नंबर दो')
+  await present(page.getByText(confirmFor('Asha', '0002'), { exact: true }))
+  const secondTab = await ctx.newPage()
+  await secondTab.goto(url + '/family')
+  const otherButton = (name) => secondTab.getByRole('button', { name, exact: true })
+  await otherButton(hi.editMember + ' Asha').click()
+  await secondTab.getByLabel(hi.number).fill('+919000000009')
+  await otherButton(hi.save).click()
+  await present(secondTab.getByText(hi.saved, { exact: true }))
+  const before = await page.evaluate(() => window.__opened.length)
+  await source('हाँ भेजो')
+  await present(page.locator('.recipient-list'))
+  assert.equal(await page.evaluate(() => window.__opened.length), before)
+  await page.locator('.recipient-list button').filter({ hasText: 'Asha' }).click()
+  await present(page.getByText(confirmFor('Asha', '0009'), { exact: true }))
+  await source('हाँ भेजो')
+  await present(page.getByRole('link', { name: hi.openDraft }))
+  assert.ok(
+    (await page.evaluate(() => window.__opened.at(-1))).startsWith(
+      'https://wa.me/919000000009?text=',
+    ),
+  )
+  // A stale editor cannot overwrite a change saved by another tab.
+  await button(hi.family).click()
+  await button(hi.editMember + ' Asha').click()
+  await otherButton(hi.editMember + ' Asha').click()
+  await secondTab.getByLabel(hi.relationship).fill('Sister')
+  await otherButton(hi.save).click()
+  await present(secondTab.getByText(hi.saved, { exact: true }))
+  await page.getByLabel(hi.name).fill('Stale edit')
+  await button(hi.save).click()
+  await present(page.getByText(hi.memberChanged, { exact: true }))
+  await button(hi.cancel).click()
+  await button(hi.removeMember + ' Asha').click()
+  await button(hi.cancel).click()
+  assert.equal(await memberRows.count(), 2)
+  await button(hi.removeMember + ' Asha').click()
+  await page.getByRole('dialog').getByRole('button', { name: hi.removeMember, exact: true }).click()
+  await present(page.getByText(hi.removed, { exact: true }))
+  assert.equal(await memberRows.count(), 1)
+  await button(hi.alertsTab).click()
+  await present(page.getByText(hi.toMember.replace('{name}', 'Asha'), { exact: true }))
+  await secondTab.close()
+  await home()
+  await button(hi.speak).click()
+  await source('पैकेट छुड़ाने के लिए शुल्क चुकाने को कहा')
+  await present(page.getByText(hi.offer, { exact: true }))
+  assert.equal(await page.locator('.risk').innerText(), hi.levels.HIGH)
+  assert.ok(
+    await page.evaluate(
+      (reason) => window.__spoken.some((line) => line.includes(reason)),
+      hi.parcelReason,
+    ),
+  )
+  await home()
+  await button(hi.speak).click()
+  await source('The courier asked where to leave my parcel')
+  await present(page.getByText(hi.parcelFee, { exact: true }))
+  await source('no')
+  await checkVerdict('LOW', 1)
+  assert.deepEqual(errors, [])
+  console.log(
+    'PASS legacy migration, directory add/edit/remove, duplicate and stale edit protection, offline reload, spoken recipient, changed destination and delivery fee triage',
   )
   await ctx.close()
 } finally {

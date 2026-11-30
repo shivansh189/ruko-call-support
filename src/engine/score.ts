@@ -1,4 +1,4 @@
-import { type Level, type Pattern, type Question, type Signal, thresholds } from './config'
+import { type Level, type Pattern, type Question, type Signal, thresholds, weights } from './config'
 import { extract, type Match } from './signals'
 
 export interface Verdict {
@@ -20,6 +20,17 @@ export function scoreMatches(
 ): Verdict {
   const ids = new Set(matches.map((m) => m.id))
   const has = (id: Signal) => ids.has(id)
+  // A delivery is context. Give it risk weight only when the story also reports a concrete demand or threat.
+  if (
+    has('PARCEL') &&
+    (has('MONEY_REQUEST') ||
+      has('THREAT') ||
+      has('CREDENTIAL') ||
+      has('REMOTE_ACCESS') ||
+      has('ISOLATION'))
+  ) {
+    matches = matches.map((m) => (m.id === 'PARCEL' ? { ...m, weight: weights.PARCEL } : m))
+  }
   const overrides: Signal[][] = [
     ['CREDENTIAL'],
     ['AUTHORITY', 'MONEY_REQUEST'],
@@ -48,7 +59,7 @@ export function scoreMatches(
     ],
     ['PRIZE', has('PRIZE')],
     ['INVESTMENT', has('INVESTMENT')],
-    ['PARCEL', has('PARCEL')],
+    ['PARCEL', matches.some((m) => m.id === 'PARCEL' && m.weight > 0)],
     ['UTILITY', has('UTILITY')],
     ['REMOTE_ACCESS', has('REMOTE_ACCESS')],
     ['OTP_KYC', has('CREDENTIAL') || has('KYC')],
@@ -58,10 +69,16 @@ export function scoreMatches(
     who: has('AUTHORITY'),
     askMoney: has('MONEY_REQUEST'),
     secret: has('ISOLATION'),
+    parcelFee: has('MONEY_REQUEST'),
   }
-  const unanswered = (Object.keys(known) as Question[]).filter(
-    (q) => !known[q] && !answered.includes(q),
-  )
+  let candidates: Question[] = ['who', 'askMoney', 'secret']
+  if (has('PARCEL')) {
+    const otherConcerns = matches.some((m) => m.weight > 0)
+    candidates = otherConcerns ? ['parcelFee', 'who', 'secret'] : ['parcelFee']
+  }
+  const unanswered = candidates
+    .filter((q) => !known[q] && !answered.includes(q))
+    .slice(0, Math.max(0, 3 - answered.length))
   return {
     level,
     score,

@@ -29,4 +29,4 @@ export type Pattern =
   | 'PARCEL'
   | 'REMOTE_ACCESS'
   | 'UNKNOWN'
-export type Question = 'who' | 'askMoney' | 'secret'
+export type Question = 'who' | 'askMoney' | 'secret' | 'parcelFee'

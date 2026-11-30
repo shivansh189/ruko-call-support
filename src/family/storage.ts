@@ -7,37 +7,12 @@ export interface Alert {
   id: string
   time: string
   text: string
+  recipient?: string
 }
-const contactKey = 'ruko.contact.v1',
-  alertKey = 'ruko.alerts.v1'
+const alertKey = 'ruko.alerts.v1'
 export function numberForWhatsApp(value: string): string | null {
   const trimmed = value.trim().replace(/[\s()-]/g, '')
   return /^\+91[6-9]\d{9}$/.test(trimmed) ? trimmed.slice(1) : null
-}
-export function readGuardian(store: Storage): Guardian | null {
-  try {
-    const g = JSON.parse(store.getItem(contactKey) ?? 'null')
-    return g &&
-      typeof g.name === 'string' &&
-      typeof g.relation === 'string' &&
-      typeof g.number === 'string' &&
-      numberForWhatsApp(g.number)
-      ? g
-      : null
-  } catch {
-    return null
-  }
-}
-export function saveGuardian(store: Storage, g: Guardian): void {
-  if (!g.name.trim() || !g.relation.trim() || !numberForWhatsApp(g.number)) throw Error('invalid')
-  store.setItem(
-    contactKey,
-    JSON.stringify({
-      name: g.name.trim(),
-      relation: g.relation.trim(),
-      number: '+' + numberForWhatsApp(g.number),
-    }),
-  )
 }
 export function readAlerts(store: Storage): Alert[] {
   try {
@@ -48,7 +23,8 @@ export function readAlerts(store: Storage): Alert[] {
             a &&
             typeof a.text === 'string' &&
             typeof a.time === 'string' &&
-            typeof a.id === 'string',
+            typeof a.id === 'string' &&
+            (a.recipient === undefined || typeof a.recipient === 'string'),
         )
       : []
   } catch {

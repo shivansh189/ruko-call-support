@@ -3,6 +3,8 @@ import { paymentAmount } from '../engine/amounts'
 import { extract, moneyAlreadySent, type Match } from '../engine/signals'
 import { scoreMatches, type Verdict } from '../engine/score'
 import { weights, type Question, type Signal } from '../engine/config'
+import { sameMember, type Member } from '../family/directory'
+import { spokenRecipient } from '../family/recipient'
 
 export type Stage =
   | 'HOME'
@@ -12,6 +14,7 @@ export type Stage =
   | 'ASK'
   | 'VERDICT'
   | 'FAMILY_OFFER'
+  | 'FAMILY_PICK'
   | 'FAMILY_CONFIRM'
   | 'MONEY_SENT'
   | 'GOLDEN_HOUR'
@@ -40,6 +43,9 @@ export interface Session {
   callCard: boolean
   sample: boolean
   outcome: 'finished' | 'draft' | 'noContact'
+  members: Member[]
+  recipient: Member | null
+  directoryChanged: boolean
   amount: number | null
 }
 export const fresh = (): Session => ({
@@ -62,12 +68,16 @@ export const fresh = (): Session => ({
   callCard: false,
   sample: false,
   outcome: 'finished',
+  members: [],
+  recipient: null,
+  directoryChanged: false,
   amount: null,
 })
 export type Event =
   | { type: 'START'; mode: Mode }
   | { type: 'NEXT' }
-  | { type: 'ANSWER'; text: string; confidence?: number; guardian?: boolean }
+  | { type: 'ANSWER'; text: string; confidence?: number; members?: Member[] }
+  | { type: 'PICK_MEMBER'; id: string; members?: Member[] }
   | {
       type:
         | 'SILENCE'
@@ -87,15 +97,51 @@ const questionSignal: Record<Question, Signal> = {
   who: 'AUTHORITY',
   askMoney: 'MONEY_REQUEST',
   secret: 'ISOLATION',
+  parcelFee: 'MONEY_REQUEST',
 }
 
+export function expectsAnswer(s: Session): boolean {
+  return ['LISTEN', 'ASK', 'FAMILY_OFFER', 'FAMILY_PICK', 'FAMILY_CONFIRM', 'GOLDEN_HOUR'].includes(
+    s.stage,
+  )
+}
 export function hasAnswerButtons(s: Session): boolean {
   return (
-    s.pending !== null || ['ASK', 'FAMILY_OFFER', 'FAMILY_CONFIRM', 'GOLDEN_HOUR'].includes(s.stage)
+    s.pending !== null ||
+    ['ASK', 'FAMILY_OFFER', 'FAMILY_PICK', 'FAMILY_CONFIRM', 'GOLDEN_HOUR'].includes(s.stage)
   )
 }
 
-function answer(s: Session, text: string, guardian: boolean): Session {
+function familyRoute(s: Session, members: Member[], directoryChanged = false): Session {
+  const base = {
+    ...s,
+    members,
+    recipient: null,
+    pending: null,
+    retries: 0,
+    keyboard: false,
+    directoryChanged,
+  }
+  if (!members.length) return { ...base, stage: 'DONE', outcome: 'noContact' }
+  if (members.length === 1) return { ...base, stage: 'FAMILY_CONFIRM', recipient: members[0] }
+  return { ...base, stage: 'FAMILY_PICK' }
+}
+function chooseMember(s: Session, shown: Member | undefined | null, latest: Member[]): Session {
+  if (!shown) return retry(s)
+  const chosen = latest.find((m) => sameMember(m, shown))
+  return chosen
+    ? {
+        ...s,
+        stage: 'FAMILY_CONFIRM',
+        recipient: chosen,
+        members: latest,
+        directoryChanged: false,
+        retries: 0,
+        keyboard: false,
+      }
+    : familyRoute(s, latest, true)
+}
+function answer(s: Session, text: string, members: Member[]): Session {
   const n = normalise(text)
   if (s.stage !== 'GOLDEN_HOUR' && s.stage !== 'MONEY_SENT' && moneyAlreadySent(text))
     return { ...fresh(), stage: 'MONEY_SENT', mode: 'loss', sample: s.sample, slow: s.slow }
@@ -128,16 +174,17 @@ function answer(s: Session, text: string, guardian: boolean): Session {
       }
     }
     case 'FAMILY_OFFER':
-      if (['haan', 'haan send it', 'haan tell them'].includes(n))
-        return guardian
-          ? { ...s, stage: 'FAMILY_CONFIRM' }
-          : { ...s, stage: 'DONE', outcome: 'noContact' }
-      return ['nahi', 'pata nahi', 'nahi leave it'].includes(n)
-        ? { ...s, stage: 'DONE' }
-        : retry(s)
+      if (['haan', 'haan send it', 'haan tell them'].includes(n)) return familyRoute(s, members)
+      return ['nahi', 'pata nahi', 'nahi leave it'].includes(n) ? { ...s, stage: 'DONE' } : retry(s)
+    case 'FAMILY_PICK':
+      if (n === 'nahi' || n === 'cancel' || n === 'रद्द') return { ...s, stage: 'DONE' }
+      return chooseMember(s, spokenRecipient(text, s.members), members)
     case 'FAMILY_CONFIRM':
-      if (n === 'haan send it' || n === 'haan send')
-        return { ...s, stage: 'DONE', outcome: guardian ? 'draft' : 'noContact' }
+      if (n === 'haan send it' || n === 'haan send') {
+        if (!s.recipient || !members.some((m) => sameMember(m, s.recipient!)))
+          return familyRoute(s, members, true)
+        return { ...s, stage: 'DONE', outcome: 'draft' }
+      }
       if (n === 'haan') return { ...s, retries: 0, revision: s.revision + 1 }
       return n === 'nahi' ? { ...s, stage: 'DONE' } : retry(s)
     case 'GOLDEN_HOUR': {
@@ -159,7 +206,15 @@ export function step(s: Session, e: Event): Session {
     case 'START':
       return { ...fresh(), mode: e.mode, stage: e.mode === 'loss' ? 'MONEY_SENT' : 'GREET' }
     case 'SAMPLE':
-      return answer({ ...fresh(), stage: 'LISTEN', sample: true }, e.text, false)
+      return answer({ ...fresh(), stage: 'LISTEN', sample: true }, e.text, [])
+    case 'PICK_MEMBER':
+      return s.stage === 'FAMILY_PICK' && !s.pending
+        ? chooseMember(
+            s,
+            s.members.find((m) => m.id === e.id),
+            e.members ?? [],
+          )
+        : s
     case 'NEXT':
       if (s.stage === 'GREET') return { ...s, stage: 'LISTEN' }
       if (s.stage === 'MONEY_SENT') return { ...s, stage: 'GOLDEN_HOUR' }
@@ -223,7 +278,8 @@ export function step(s: Session, e: Event): Session {
       const unscoredChoice =
         e.confidence === 0 &&
         hasAnswerButtons(s) &&
-        ['haan', 'nahi', 'pata nahi', 'haan send it'].includes(n)
+        (['haan', 'nahi', 'pata nahi', 'haan send it'].includes(n) ||
+          (s.stage === 'FAMILY_PICK' && !!spokenRecipient(e.text, s.members)))
       if (!n || (!unscoredChoice && e.confidence !== undefined && e.confidence < 0.6))
         return retry(s)
       const commands: Record<string, 'REPEAT' | 'STOP' | 'SLOW' | 'RESTART' | 'CALL'> = {
@@ -239,16 +295,20 @@ export function step(s: Session, e: Event): Session {
         moneyAlreadySent(e.text) &&
         !['MONEY_SENT', 'GOLDEN_HOUR'].includes(s.stage)
       )
-        return answer({ ...s, pending: null }, e.text, !!e.guardian)
+        return answer({ ...s, pending: null }, e.text, e.members ?? [])
       if (s.pending !== null) {
         if (n === 'nahi')
           return { ...s, pending: null, retries: 0, keyboard: false, revision: s.revision + 1 }
         if (n !== 'haan') return retry(s)
-        return answer({ ...s, pending: null, retries: 0, keyboard: false }, s.pending, !!e.guardian)
+        return answer(
+          { ...s, pending: null, retries: 0, keyboard: false },
+          s.pending,
+          e.members ?? [],
+        )
       }
       if (e.confidence !== undefined && e.confidence <= 0.85)
         return { ...s, pending: e.text, retries: 0, keyboard: false }
-      return answer({ ...s, retries: 0, keyboard: false }, e.text, !!e.guardian)
+      return answer({ ...s, retries: 0, keyboard: false }, e.text, e.members ?? [])
     }
   }
 }

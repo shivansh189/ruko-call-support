@@ -61,7 +61,7 @@ const cues: Record<Signal, string[]> = {
     'dont tell dad',
   ],
   UTILITY: ['electricity bill', 'gas bill', 'disconnected tonight', 'call this number'],
-  PARCEL: ['parcel', 'customs', 'drugs found', 'fedex'],
+  PARCEL: ['drugs found', 'parcel', 'customs', 'fedex'],
   KYC: ['kyc', 'update', 'khata band', 'link', 'account will be blocked'],
   USER_INITIATED: ['i called my bank'],
   VERIFIED_FAMILY: ['i called the old number'],
@@ -71,6 +71,8 @@ export interface Match {
   cue: string
   weight: number
   question?: Question
+  extraParcelFee?: boolean
+  otpRequested?: boolean
 }
 
 // Receipt of a self-initiated OTP is a narrow exception. An explicit sharing request wins.
@@ -84,8 +86,38 @@ function ownOtpReceipt(text: string): boolean {
 export function extract(input: string): Match[] {
   const text = normalise(input)
   const matches: Match[] = []
+  const parcel = cues.PARCEL.some((word) => hasPhrase(text, word))
+  const extraFee =
+    parcel &&
+    input.split(/[।.!?;]|\bbut\b|लेकिन/iu).some((part) => {
+      const clause = normalise(part)
+      if (!hasPhrase(clause, 'fee')) return false
+      // An already-paid, waived or explicitly denied charge is not a new payment demand.
+      if (/\b(no|not|never|nahi|already paid|waived|refunded)\b|माफ|पहले ही/u.test(clause))
+        return false
+      const extra =
+        /\b(release|redelivery|clearance|extra|additional|alag se)\b|अलग से|अतिरिक्त|दोबारा/u.test(
+          clause,
+        )
+      const demand =
+        /\b(pay|demand|demanded|demands|asked for|maangi|mangi|dena hoga)\b|चुकाने|चुकाना|भरने को|देना होगा|माँग|मांग/u.test(
+          clause,
+        )
+      return extra && demand
+    })
   for (const id of Object.keys(cues) as Signal[]) {
-    const cue = cues[id].find((candidate) => hasPhrase(text, candidate))
+    const cue =
+      id === 'MONEY_REQUEST' && extraFee
+        ? 'fee'
+        : cues[id].find(
+            (candidate) =>
+              hasPhrase(text, candidate) &&
+              !(
+                parcel &&
+                id === 'MONEY_REQUEST' &&
+                ['pay a fee', 'pay the fee'].includes(candidate)
+              ),
+          )
     if (!cue) continue
     if (
       id === 'CREDENTIAL' &&
@@ -94,7 +126,21 @@ export function extract(input: string): Match[] {
       !['pin', 'password', 'cvv'].some((other) => hasPhrase(text, other))
     )
       continue
-    matches.push({ id, cue, weight: weights[id] })
+    const weight = id === 'PARCEL' && cue !== 'drugs found' ? 0 : weights[id]
+    matches.push({
+      id,
+      cue,
+      weight,
+      ...(id === 'MONEY_REQUEST' && extraFee ? { extraParcelFee: true } : {}),
+      ...(id === 'CREDENTIAL' &&
+      cue === 'otp' &&
+      !/\b(?:not|never|nahi|didnt|dont)\b/u.test(text) &&
+      /\b(?:asked|asking|asks) for (?:my |the |your |an )?otp\b|\botp (?:maang|mang)\b|\botp (?:माँग|मांग)/u.test(
+        text,
+      )
+        ? { otpRequested: true }
+        : {}),
+    })
   }
   return matches
 }

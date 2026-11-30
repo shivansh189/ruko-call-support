@@ -1,7 +1,11 @@
 import cases from './scripts.json'
+import delivery from './parcel-check.json'
 import { assess } from '../src/engine/score'
-for (const split of ['development', 'held-out']) {
-  const selected = cases.filter((row) => row.split === split)
+for (const [split, selected] of [
+  ['original development', cases.filter((row) => row.split === 'development')],
+  ['original holdout, now regression', cases.filter((row) => row.split === 'held-out')],
+  ['frozen delivery check', delivery],
+] as const) {
   let tp = 0,
     tn = 0,
     fp = 0,
